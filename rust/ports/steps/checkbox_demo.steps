@@ -1,0 +1,24 @@
+# CheckboxDemo: two boolean checkboxes, a tristate "Select all" over them, the rebuild count, Reset All
+original lib/crymble-ui/examples/checkbox_demo.cr
+# the window as it opens: auto-toggle off, terms on, Select all Indeterminate, Rebuild count: 2 (two builds to start: the first gives the window its size)
+snap
+# the auto-toggle on, then off again (each click one rebuild)
+click checkbox#1
+snap
+click checkbox#1
+snap
+# the terms off, then on again
+click checkbox#2
+snap
+click checkbox#2
+snap
+# Select all from Indeterminate: both on (Checked); again: both off (Unchecked); again: both on
+click checkbox#3
+snap
+click checkbox#3
+snap
+click checkbox#3
+snap
+# Reset All: both off, Select all Unchecked
+click "Reset All"
+snap

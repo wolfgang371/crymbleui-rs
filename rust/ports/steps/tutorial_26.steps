@@ -1,0 +1,10 @@
+# Tutorial 26: FlowLayout: a flow of language tag buttons that count clicks, and a flow of mixed-width chips
+original lib/crymble-ui/tutorials/tutorial-26.cr
+# the window as it opens: Clicks: 0
+snap
+# a tag button: Clicks: 1
+click rust
+snap
+# a chip of the second flow (its action is empty)
+click "a somewhat longer chip"
+snap

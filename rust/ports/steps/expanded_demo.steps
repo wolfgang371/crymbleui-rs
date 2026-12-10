@@ -1,0 +1,47 @@
+# ExpandedDemo: nine layouts of expanded, flexible and spacer, switched with "< Prev" and "Next >"
+original lib/crymble-ui/examples/expanded_demo.cr
+# the window as it opens: demo 1, HStack: Single Expanded
+snap
+# its empty action: Submit changes nothing
+click Submit
+snap
+# Next: demo 2, HStack: Multiple Expanded
+click "Next >"
+snap
+# Next: demo 3, VStack: Single Expanded
+click "Next >"
+snap
+# Next: demo 4, VStack: Header/Content/Footer; its empty actions Settings and Help
+click "Next >"
+snap
+click Settings
+click Help
+snap
+# Next: demo 5, Nested: Sidebar + Content; its empty actions Dashboard, Projects, Settings, Profile
+click "Next >"
+snap
+click Dashboard
+click Projects
+click Settings
+click Profile
+snap
+# Next: demo 6, Equal Columns
+click "Next >"
+snap
+# Next: demo 7, Flex Factors (1:2:1)
+click "Next >"
+snap
+# Next: demo 8, Spacer Widget
+click "Next >"
+snap
+# Next: demo 9, Flexible vs Expanded
+click "Next >"
+snap
+# Next from the last: back to demo 1
+click "Next >"
+snap
+# Prev from the first: demo 9 (the modulo of a negative number), Prev again: demo 8
+click "< Prev"
+snap
+click "< Prev"
+snap

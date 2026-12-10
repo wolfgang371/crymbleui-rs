@@ -1,0 +1,19 @@
+# ScrollViewDemoApp: three scroll views side by side, vertical, horizontal and both, each full of buttons that print
+original lib/crymble-ui/examples/scroll_view_demo.cr
+# the window as it opens
+snap
+# a button of the vertical list: Clicked V-Button 1
+click "V-Button 1"
+snap
+# the wheel scrolls the vertical list down
+wheel vertical_scroll -3
+snap
+# a button of the horizontal list: Clicked H-Button 1
+click "H-1"
+snap
+# a button of the grid: Clicked (0, 0)
+click 0,0
+snap
+# the wheel scrolls the grid down
+wheel both_scroll -3
+snap

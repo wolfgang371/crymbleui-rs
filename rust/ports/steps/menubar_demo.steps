@@ -1,0 +1,41 @@
+# MenuBar Demo: a window menubar (File, Edit, View, Help) and a floating panel with its own (Options, Tools); the items
+# count actions, View's Dark Mode switches crymbleui's theme, the window's close is the app's on_closed
+original lib/crymble-ui/examples/menubar_demo.cr
+# the window as it opens: Menu action count: 0, the light theme
+snap
+# File open: New, Open, Save, Exit
+click menu#1
+snap
+# New: Menu action count: 1
+click menuitem#1
+snap
+# Edit, Cut: Menu action count: 2; then View open
+click menu#2
+click menuitem#1
+click menu#3
+snap
+# Dark Mode: the dark theme, Dark Mode: true (a checked item: its menu stays open)
+click menuitem#1
+snap
+# Show Toolbar: Show Toolbar: false
+click menuitem#2
+snap
+# View closed; Help, About: Menu action count: 3
+click menu#3
+click menu#4
+click menuitem#2
+snap
+# the panel's Options open, Settings: Menu action count: 4
+click menu#5
+snap
+click menuitem#1
+snap
+# Dark Mode again: back to the light theme; View closed
+click menu#3
+click menuitem#1
+snap
+click menu#3
+snap
+# the window's close: on_closed prints the count and quits
+close
+snap

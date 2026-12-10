@@ -1,0 +1,31 @@
+# Tutorial 19: Drag and Drop: two text notes and a widget item, a text zone and a widget zone
+original lib/crymble-ui/tutorials/tutorial-19.cr
+# the window as it opens: "Last drop: (none)"
+snap
+# Note A onto the text zone: "Last drop: Text zone: Note A"
+drag "Note A" "Text Zone"
+snap
+# Note B onto the text zone: "Last drop: Text zone: Note B"
+drag "Note B" "Text Zone"
+snap
+# a text onto the widget zone: refused (it accepts widgets only), the last drop stays
+drag "Note A" "Widget Zone" refused
+snap
+# the widget item (a drag of a Button instance placed nowhere) onto the widget zone: its text is the button's label,
+# "Last drop: Widget zone: Item"
+drag Widget "Widget Zone"
+snap
+# the widget item onto the text zone: refused (it accepts texts only)
+drag Widget "Text Zone" refused
+snap
+# the widget item held over the widget zone: its ghost shows the button's label, the zone is highlighted
+hold Widget "Widget Zone"
+snap
+# let go there: dropped again (the same text)
+release
+snap
+# Note B held over the heading and let go there: no drop target, nothing is dropped
+hold "Note B" "Drag items to matching drop zones:"
+snap
+release
+snap

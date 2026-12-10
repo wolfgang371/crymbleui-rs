@@ -1,0 +1,12 @@
+# Handles against their Crystal twin: writes through a build's own handles, and through `find` without a rebuild
+original spec/twins/handles.cr Twins::Handles
+# the window as it opens: "Disabled" disabled, "Tinted" orange, Clicks: 0
+snap
+# the live text and button written, no rebuild
+click paint
+snap
+# a rebuild writes the build's own texts again
+click count_button
+snap
+click paint
+snap

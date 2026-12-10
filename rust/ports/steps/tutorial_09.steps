@@ -1,0 +1,14 @@
+# Tutorial 09: Expanded & Spacer: a button pushed to the bottom by a spacer, and three buttons in the ratio 1:2:1
+original lib/crymble-ui/tutorials/tutorial-09.cr
+# the window as it opens
+snap
+# the bottom button (its action is empty)
+click "I'm at the bottom!"
+snap
+# the three flex buttons, each once (their actions are empty)
+click "1x"#1
+snap
+click "2x (double width)"
+snap
+click "1x"#2
+snap

@@ -1,0 +1,10 @@
+# The badges app against its Crystal twin (custom widgets that measure their text; the twin does not run itself)
+original spec/twins/badges.cr Twins::Badges
+snap
+click more
+snap
+# the unread badge, by its label (no id: a custom widget is named by its label, as its twin is)
+click "30 unread"
+snap
+click more
+snap

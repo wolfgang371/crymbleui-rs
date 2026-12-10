@@ -1,0 +1,19 @@
+# Tutorial 30: Fitted: a clock scaled to the space below its hint, ticking every second
+original lib/crymble-ui/tutorials/tutorial-30.cr
+# the window as it opens: 12:00:00 (the held local time a headless session starts at)
+snap
+# one second: the repeating timer ticks, 12:00:01
+advance 1
+snap
+# another: 12:00:02
+advance 1
+snap
+# and another: 12:00:03
+advance 1
+snap
+# half a second: no tick due, the same screen
+advance 0.5
+snap
+# two and a half seconds in one advance: one pass, one tick (the timer skips the tick it fell behind by), at 12:00:06
+advance 2.5
+snap

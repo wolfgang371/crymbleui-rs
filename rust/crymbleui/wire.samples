@@ -1,0 +1,79 @@
+# THE WIRE'S BYTES: one sample of each kind form the dump uses (`opt:arr:f64` uses opt, arr and f64), as both
+# halves encode it, under the wire's revision (host/docs/dump_format.md, "The wire's revision"). A test on each side
+# compares its own encoding with these lines (rust/crymbleui/src/tests/wire.rs, host/spec/wire_spec.cr), and fails
+# when the dump uses a form without a line, or names another revision. Bytes that change are a NEW REVISION: never
+# change a line under the same `wire` line - raise WIRE_REVISION (host/src/crymbleui_host/derive.cr), rerun the
+# dump into vocab.txt, and write the new revision and bytes here. `el` (an element in a stream, "The streams") has
+# no bytes of its own: `-`; nor has `userdata` (an element's user data: its element closes with the `handle` slot
+# instead, "Kinds"). `foreignname` and `foreignknown` are the `foreign` kind's other two label forms, which
+# the crate writes and the host reads ("Custom widgets"); `dragwidget` and `dragmade` the `drag` kind's widget form, the
+# first as the host writes it and the crate reads it, the second as the crate writes it into a build and the host reads
+# it. `cellaction`, `cellsleft` and `cellanswer` are no kinds: the
+# head of a cell action's payload and the payload of cells that left, which the host writes and the crate reads, and
+# the head of a cell's answer, which the crate writes and the host reads ("Matrices"); nor is `hooksleft`, the payload
+# of hooks that left, which the host writes and the crate reads ("Hooks"). Nor are `handle`, `handlecall`, `found` and
+# `foundall` ("Handles"): the handle slot, which the crate writes into a build, the head of a handle's set and get,
+# which the crate writes, and find's (and root's) answer and find_all's, which the host writes. Nor are `endargs`,
+# `end` and `writes` ("The streams", "A build"): the markers the crate writes and the host reads - an element's
+# setters end, a block's children end, a build's writes begin. Nor is `background`, the answer callback's reserved
+# slot, at which the host asks the window's background ("The background"); nor `spans`, its second reserved slot, at
+# which the host asks a tile of a matrix's spans, `spansask`, the question it writes there, and `spansanswer` and
+# `spansnone`, the crate's answers ("Merged cells"); nor `adapter`, its third, at which the host asks a matrix
+# adapter def, `adapterask`, the question it writes there, `adapteranswer`, `adapternone` and `adapterhanded`, the
+# crate's answers, and
+# `announce`, the head and arguments of an announcement on a matrix, which the crate writes ("The adapter"). Nor are
+# `binds` and `bound` ("Bindings"): the marker before a build's bindings' values, which the crate writes and the host
+# reads, and the event slot of a bound write, which the host writes and the crate reads. The callbacks have no line:
+# the dump's `callbacks` line names them, so the hash covers their shape. Each line: the form, its bytes in hex, the
+# sample.
+wire 22
+str 0300000061c3a9 "aé"
+i32 feffffff -2
+u8 c8 200
+bool 01 true
+f64 000000000000f83f 1.5
+span 002f685900000000 1.5 seconds
+enum 02000000 CheckState::Indeterminate
+struct 010203ff Color(1, 2, 3, 255)
+opt 01feffffff Some(-2) of i32
+arr 020000000100000002000000 [1, 2] of i32
+set 020000000100000003000000 {1, 3} of i32 (written ascending)
+bytes 020000000009 [0, 9]
+cb 07000000 an action's slot 7
+fn 03000000 a function's slot 3
+foreign 030000000101000000620100000009 kind 3, label "b", data [9]
+foreignname 03000000020300000054656e0100000009 kind 3, labelled by its type's name "Ten": the name crosses with the app's first of the kind, data [9]
+foreignknown 03000000030100000009 kind 3, labelled by its type's name, crossed before: by the kind alone, data [9]
+decoration 030000000100000009 kind 3 (its background's; 4 its foreground's), data [9]
+grid 02000000 lens slot 2
+bind 02000000 a binding's place 2 in its build (the third binding the build placed)
+timer 05000000 the timer the running app keeps under handle 5
+cellaction 0500000001000000 a cell action's payload head: the cell under id 5, its action 1
+cellsleft 020000000500000007000000 the payload of cells that left: the ids 5 and 7
+cellanswer 05000000 the head of a cell's answer: its actions kept under id 5 (its element follows)
+hooksleft 02000000020000c0050000c0 the payload of hooks that left: the hooks 0xC000_0002 and 0xC000_0005
+drag 0101000000660101000000620100000009 not a text (1), type "f", text "b", data [9]
+dragwidget 0203000000020000000600000077696467657401040000004974656d a widget's (2), from the host: build 3, handle 2, type "widget", text "Item"
+dragmade 020300000002000000 a widget's (2), into a build: build 3, handle 2
+el - an element
+userdata - an element's user data (the element closes with the handle slot; the pairs stay with the foreign side)
+endargs ff the end of an element's setters
+end ffff the end of a block's children (where an element's op would be)
+binds feff a build's bindings' values begin (their count and values follow), after its root and the statements after it
+bound 02000060 the event slot of a bound write: BOUND (0x6000_0000) | the binding's place 2 in the live build
+writes ffff a build's writes begin, after its root and the statements after it (where an element's op would be)
+handle fd the handle slot of an element (before its 0xFF)
+handlecall 030000000200000005000000 the head of a handle's set and get: build 3, handle 2, property 5
+found 010300000002000000 find's answer: build 3, handle 2
+foundall 020000000400000007000000 find_all's answer: handles 4 and 7 (of the receiver's build)
+background ffffffff the answer callback's slot of the window's background (its answer an opt:struct:Color, or no bytes)
+spans feffffff the answer callback's slot of a tile of a matrix's spans
+spansask 020000000000000010000000200000000100000002000000 the span question: lens 2, span def 0, the 1 x 2 cells from (16, 32)
+spansanswer 0110000000200000001100000020000000ffffffff000000000000000000000000 a span answer: (16, 32) spans (16, 32)-(17, 32), (16, 33) is handed on to another grid's default
+spansnone 00 a span answer of none: the grid's type does not write the def
+adapter fdffffff the answer callback's slot of a matrix adapter def's answer
+adapterask 02000000060000000300000001000000 the adapter question: lens 2, def 6 (cell_get_name), its arguments row 3, column 1
+adapteranswer 01020000004232 an adapter answer: answered (1), the value "B2"
+adapternone 00 an adapter answer of none: the grid's type does not write the def (crymbleui's own for the matrix)
+adapterhanded 02 an adapter answer handed on: another grid's default answered (crymbleui's own for this question)
+announce 0300000002000000000000000500000001000000 an announcement: build 3, handle 2, announcement 0 (invalidate_cell!), its arguments row 5, column 1

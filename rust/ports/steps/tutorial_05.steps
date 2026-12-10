@@ -1,0 +1,19 @@
+# Tutorial 05: a counter with three buttons
+original lib/crymble-ui/tutorials/tutorial-05.cr
+# the window as it opens: Count: 0
+snap
+# two increments: Count: 2
+click "+ Increment"
+click "+ Increment"
+snap
+# one decrement: Count: 1
+click "- Decrement"
+snap
+# below zero: Count: -2
+click "- Decrement"
+click "- Decrement"
+click "- Decrement"
+snap
+# back to zero
+click Reset
+snap

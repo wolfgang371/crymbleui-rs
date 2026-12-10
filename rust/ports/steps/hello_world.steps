@@ -1,0 +1,15 @@
+# Hello World Counter Application: a CPU monitor, a title, a counter and three buttons
+original lib/crymble-ui/examples/hello_world.cr
+# the window as it opens: Count: 0
+snap
+# two increments: Count: 1, then Count: 2
+click Increment
+snap
+click Increment
+snap
+# a decrement: Count: 1
+click Decrement
+snap
+# the reset: Count: 0
+click reset_btn
+snap

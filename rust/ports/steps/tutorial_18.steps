@@ -1,0 +1,20 @@
+# Tutorial 18: RecursiveGrid: a 2x2 grid of buttons, and a grid whose A spans the two rows of a nested grid
+original lib/crymble-ui/tutorials/tutorial-18.cr
+# the window as it opens
+snap
+# the 2x2 grid, each cell once, row by row (their actions are empty: a click lands and changes nothing)
+click "A"#1
+snap
+click B
+snap
+click C
+snap
+click D
+snap
+# the second grid: A beside the nested grid, then the nested grid's two rows (empty actions)
+click "A"#2
+snap
+click B1
+snap
+click B2
+snap

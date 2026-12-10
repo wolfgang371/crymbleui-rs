@@ -1,0 +1,13 @@
+# Tutorial 10: ScrollView: a vertical scroll view of thirty buttons, each printing its number
+original lib/crymble-ui/tutorials/tutorial-10.cr
+# the window as it opens: Item 1 at the top
+snap
+# a button at the top: Clicked item 1
+click "Item 1"
+snap
+# the wheel scrolls the list down
+wheel ScrollView -3
+snap
+# a button that was out of view: Clicked item 8
+click "Item 8"
+snap

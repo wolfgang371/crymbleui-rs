@@ -1,0 +1,273 @@
+name: Release
+
+# Builds the downloadable showcase (`cargo run -p ports --bin showcase`) and attaches it to the GitHub Release
+# whenever a version tag (v*) is pushed; it can also be run by hand for an existing tag (workflow_dispatch).
+#
+#   Linux -> crymbleui-rs-showcase-linux-x86_64.AppImage
+#            (portable AppImage: the release binary with crymbleui's vendored SFML/CSFML shared libraries and their
+#             non-system dependencies, packed by tools/build-appimage.sh via linuxdeploy. Host libraries like
+#             libGL/libX11 are intentionally NOT bundled, per the AppImage excludelist. Needs libfuse2 at run time,
+#             or run it with --appimage-extract-and-run.)
+#
+#   Windows -> crymbleui-rs-showcase-windows-x86_64.exe
+#              (one self-contained executable of the Windows GUI subsystem - no console window -, linked statically,
+#               the C runtime included; built on a Windows runner with Microsoft's own toolchain, MSVC)
+#
+# The Windows build is new and not yet supported: its job is independent of the Linux one. The release is published
+# when the Linux job has passed, whatever the Windows job does; a failed Windows job leaves the published release
+# without the .exe (or, on a re-run, with the one an earlier run uploaded), and the job red.
+#
+# The Crystal side builds against crymbleui as host/shard.yml names it: no shard.override.yml here, so `shards
+# install` resolves the version from crymbleui's public tags. The installed crymbleui brings its SFML/CSFML
+# libraries in lib/crymble-ui/locallib/ (tracked there, installed with it); host/Makefile and the packaging script
+# take them from there. Font and themes are compiled into the library, the showcase's image into the binary: the
+# AppImage needs no runtime resources.
+#
+# The asset name is stable and version-less, so a page can link /releases/latest/download/<asset>; the version
+# stays in the Release's title.
+#
+# The release stays a DRAFT until the Linux job has passed: it scans the LLVM IR of the release library for x87
+# tail jumps (crymbleui's README, "Build note") and runs the scan's positive control BEFORE it uploads, and only the
+# final publish job makes the release public. A failing Linux job leaves a draft nobody sees, so /releases/latest
+# never points at a release with the AppImage missing. The Windows job runs the same scan on its own library before
+# it uploads, to the draft or to the release already published. A re-run for a tag whose release exists reuses it as
+# it is (draft or published): an asset is only ever replaced by one that passed its own scan.
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  create_release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure the GitHub Release exists, as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null); then
+            echo "Release $TAG already exists (draft: $draft); reusing it as it is."
+          else
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --notes "" --verify-tag --draft
+          fi
+
+  linux:
+    needs: create_release
+    runs-on: ubuntu-24.04 # pinned: crymbleui's vendored SFML links libFLAC.so.12 and the runtime libs of 24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      # rust/Cargo.toml asks for 1.88 or later
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Install SFML runtime + AppImage helpers
+        run: |
+          sudo apt-get update
+          # SFML 3 runtime libs (linking + ldd resolution) plus what linuxdeploy uses (ELF patching, file typing).
+          sudo apt-get install -y --no-install-recommends \
+            libgl1-mesa-dev libopenal1 libfreetype6 \
+            libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 \
+            libvorbisfile3 libflac12 \
+            patchelf file
+
+      # One Crystal program, compiled as a static library (with --release), and the vocabulary dump; `shards install`
+      # first (lib/ is missing). LIBFLAGS: the library's compile also writes its IR, host/bin/release/crymbleui.ll.
+      - name: The static library (release)
+        run: make -C host lib PROFILE=release LIBFLAGS=--emit=llvm-ir
+
+      # The x87 scan reads the IR of the build that made the code. The Crystal code of the showcase is the library's
+      # object, linked unchanged into the binary (no cross-language LTO), so the pair is the library and its .ll:
+      # a binary built by cargo minutes later would not pair with that IR, and the scan reads Crystal's IR, not
+      # Rust's. The Rust side has no value that returns on the x87 stack (no 80-bit float type). Then the positive
+      # control: the repro, built with the same compiler and release mode, must hit - otherwise the scan is blind
+      # and its clean verdict means nothing. Run from host/, where lib/crymble-ui and bin/crymble-x87-scan are.
+      - name: x87 tail-jump scan of the library, and its positive control
+        working-directory: host
+        run: |
+          set -euo pipefail
+          bin/crymble-x87-scan bin/release/libcrymbleui.a bin/release/crymbleui.ll
+          rm -rf ../target/x87-control && mkdir -p ../target/x87-control
+          crystal build --release --emit llvm-ir "$(bin/crymble-x87-scan --control-source)" \
+            -o ../target/x87-control/repro
+          bin/crymble-x87-scan --control ../target/x87-control/repro ../target/x87-control/repro.ll
+
+      - name: The showcase (release)
+        working-directory: rust
+        run: cargo build --release --locked -p ports --bin showcase
+
+      - name: Build the AppImage
+        run: bash tools/build-appimage.sh target/appimage
+
+      - name: Upload the AppImage to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" target/appimage/crymbleui-rs-showcase-linux-x86_64.AppImage --repo "$REPO" --clobber
+
+  # The Windows download, built natively on a Windows runner with Microsoft's own toolchain (MSVC, from the runner's
+  # Visual Studio), as crymbleui's own Windows release job builds its showcase: Crystal through install-crystal, the
+  # MSVC developer environment, crymbleui from its public tag (shards install, as the Linux job) with its vendored
+  # static SFML/CSFML Windows libraries (its setup.bat puts them on LIB). The host library is compiled by
+  # host/tools/compile.sh - the same command host/Makefile runs on Linux -, with --static (the static C runtime, as
+  # every library it links is built for) and --release; the link line it prints, the archive (lib.exe for ar) and
+  # the vocabulary are what `make -C host lib` writes, into bin/release-msvc, the directory the crate's build script
+  # reads for an MSVC target. The showcase is linked with the static C runtime too (+crt-static): one executable that
+  # needs only the DLLs every Windows has. Not on the publish job's path (see the top).
+  windows:
+    needs: create_release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      # Git's bash rewrites an argument that looks like a POSIX path (`/nologo`, `/OUT:x`) for a native program: off,
+      # so the MSVC tools get their options as written
+      MSYS_NO_PATHCONV: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The runner's git checks text out with CRLF: off, before the checkout and before shards install, so the files
+      # arrive as committed (rust/crymbleui/vocab.txt is compared byte for byte with the library's vocabulary)
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      # rust/Cargo.toml asks for 1.88 or later
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: crymbleui (shards install)
+        working-directory: host
+        run: shards install
+
+      - name: Wire vendored SFML/CSFML (from setup.bat)
+        shell: cmd
+        run: |
+          call host\lib\crymble-ui\setup.bat
+          echo LIB=%LIB%>> %GITHUB_ENV%
+          echo INCLUDE=%INCLUDE%>> %GITHUB_ENV%
+          echo SFML_LIBPATHS=/LIBPATH:"%SFML3%\lib\win32" /LIBPATH:"%CSFML3%\lib\win32">> %GITHUB_ENV%
+
+      # The two Crystal compiles of `make -C host lib PROFILE=release LIBFLAGS=--emit=llvm-ir`, through the script the
+      # Makefile runs: the library's object and its IR (crymbleui.ll, for the scan), the link line plus the SFML
+      # directories (as the Makefile appends -L), the archive, and the vocabulary from the dump, which must be the
+      # checked-in one
+      - name: The static library (release)
+        working-directory: host
+        run: |
+          set -euo pipefail
+          out=bin/release-msvc
+          mkdir -p $out
+          sh tools/compile.sh library $out/crymbleui --release --static --emit=llvm-ir > $out/build.log 2>&1 ||
+            { cat $out/build.log; exit 1; }
+          cat $out/build.log
+          line="$(grep -F ' /link ' $out/build.log)"
+          echo "$line $SFML_LIBPATHS" > $out/libcrymbleui.link
+          lib /nologo /OUT:$out/crymbleui.lib $out/crymbleui.obj
+          sh tools/compile.sh dump $out/dump --release --static > $out/dump.log 2>&1 || { cat $out/dump.log; exit 1; }
+          $out/dump.exe > $out/libcrymbleui.vocab
+          cmp $out/libcrymbleui.vocab ../rust/crymbleui/vocab.txt
+
+      # As the Linux job, on this build's pair: the library and its .ll (the Crystal code is linked into the showcase
+      # unchanged), then the positive control built with this job's compiler and the library's mode, which must hit.
+      # The scan is crymbleui's, run from the installed shard (on Windows under Git's bash, as crymbleui runs it).
+      - name: x87 tail-jump scan of the library, and its positive control
+        working-directory: host
+        run: |
+          set -euo pipefail
+          scan="bash lib/crymble-ui/bin/crymble-x87-scan"
+          $scan bin/release-msvc/crymbleui.lib bin/release-msvc/crymbleui.ll
+          rm -rf ../target/x87-control && mkdir -p ../target/x87-control
+          crystal build --release --static --emit llvm-ir "$($scan --control-source)" -o ../target/x87-control/repro.exe
+          $scan --control ../target/x87-control/repro.exe ../target/x87-control/repro.ll
+
+      # Git's bash puts its own /usr/bin/link (coreutils) before MSVC's link.exe on PATH, and rustc runs `link.exe` by
+      # name in a developer prompt's environment: moved aside, so the linker is MSVC's
+      - name: MSVC's link.exe, not Git's
+        run: |
+          if [ "$(which link)" = /usr/bin/link ]; then mv /usr/bin/link.exe /usr/bin/link.exe.git; echo "moved Git's link.exe aside"; fi
+          which link
+
+      # The static C runtime, as the library's (the crate's build script refuses a mismatch by name). Then what the
+      # executable is: no C runtime DLL imported, the GUI subsystem.
+      - name: The showcase (release)
+        working-directory: rust
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p ports --bin showcase
+          exe=target/release/showcase.exe
+          deps="$(dumpbin /nologo /dependents $exe)"
+          echo "$deps"
+          if grep -qiE '(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)' <<< "$deps"; then echo "$exe imports the C runtime's DLLs"; exit 1; fi
+          dumpbin /nologo /headers $exe | grep -F 'subsystem (Windows GUI)'
+
+      - name: Upload the .exe to the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          cp rust/target/release/showcase.exe crymbleui-rs-showcase-windows-x86_64.exe
+          gh release upload "$TAG" crymbleui-rs-showcase-windows-x86_64.exe --repo "$REPO" --clobber
+
+  # The Linux job passed (its scan included): make the draft public - without waiting for the Windows job. It is
+  # marked Latest only when its tag is the highest released version, so a re-run for an older tag does not take
+  # /releases/latest away from the newest one.
+  publish:
+    needs: [linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          # Release versions only (vX.Y.Z): a pre-release tag (anything with a '-') is never Latest.
+          newest=$( { gh release list --repo "$REPO" --exclude-drafts --limit 200 --json tagName --jq '.[].tagName'; echo "$TAG"; } |
+            grep -E '^v[0-9][^-]*$' | sort -V | tail -1 || true)
+          latest=false
+          if [ -z "$newest" ]; then
+            echo "No release tag v<version> without a pre-release suffix (this one: $TAG) - not marking it Latest."
+          elif [ "$newest" = "$TAG" ]; then
+            latest=true
+          fi
+          gh release edit "$TAG" --repo "$REPO" --draft=false --latest="$latest"
+          echo "Release $TAG published (latest: $latest)."

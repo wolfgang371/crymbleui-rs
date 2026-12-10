@@ -1,0 +1,7 @@
+# Tutorial 12: WindowPanel: three floating panels, one with a close button, one resizable
+original lib/crymble-ui/tutorials/tutorial-12.cr
+# the window as it opens: Panel A, Panel B (with its X), Resizable
+snap
+# Panel B's button: prints "Panel B button!", the screen stays as it is
+click "Click me"
+snap

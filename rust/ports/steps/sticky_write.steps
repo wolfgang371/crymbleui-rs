@@ -1,0 +1,7 @@
+# Input cells whose write-back rebuilds, against a Crystal adapter whose write-back rebuilds: both lose the edit
+original spec/twins/matrix.cr Twins::EditWrite
+snap
+type m Zed
+snap
+press Enter
+snap

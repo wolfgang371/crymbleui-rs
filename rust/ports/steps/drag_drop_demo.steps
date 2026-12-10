@@ -1,0 +1,25 @@
+# drag_drop_demo: two tasks and two files, a task list taking texts and a folder and an archive taking files
+original lib/crymble-ui/examples/drag_drop_demo.cr
+# the window as it opens
+snap
+# each task onto the task list, each file onto the folder and the archive (each drop prints what it received)
+drag "Task A" "Task List"
+snap
+drag "Task B" "Task List"
+snap
+drag doc.txt Folder
+snap
+drag img.png Folder
+snap
+drag img.png Archive
+snap
+drag doc.txt Archive
+snap
+# a refused drop of each type onto each zone that does not take it: a task onto the folder and onto the archive, a
+# file onto the task list; nothing printed
+drag "Task B" Folder refused
+snap
+drag "Task A" Archive refused
+snap
+drag img.png "Task List" refused
+snap

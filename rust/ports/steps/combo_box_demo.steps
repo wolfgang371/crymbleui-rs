@@ -1,0 +1,19 @@
+# Demo application showcasing ComboBox widget: a CPU monitor, three combo boxes and the current selections
+original lib/crymble-ui/examples/combo_box_demo.cr
+# the window as it opens: Fruit: (none), Priority: (none), Country: (none)
+snap
+# the fruits list open, then its third item: Fruit: Cherry
+click fruits
+snap
+click listboxitem#3
+snap
+# the priority list open, then its first item: Priority: Critical
+click priority
+snap
+click listboxitem#1
+snap
+# the countries list open, then its fifth item: Country: Brazil
+click countries
+snap
+click listboxitem#5
+snap

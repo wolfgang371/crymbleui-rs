@@ -1,0 +1,21 @@
+# Tutorial 06: Checkbox: a toggle, a manual toggle and a tristate checkbox
+original lib/crymble-ui/tutorials/tutorial-06.cr
+# the window as it opens: Option 1 (false), Option 2 (true), Tristate (Indeterminate)
+snap
+# the toggle on, then off again
+click checkbox#1
+snap
+click checkbox#1
+snap
+# the manual toggle off, then on again
+click checkbox#2
+snap
+click checkbox#2
+snap
+# the tristate through its three states: Unchecked, Checked, Indeterminate
+click checkbox#3
+snap
+click checkbox#3
+snap
+click checkbox#3
+snap

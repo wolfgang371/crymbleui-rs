@@ -1,0 +1,31 @@
+# Tutorial 27: MultiComboBox: a multi-select dropdown of fruits and a text naming the selected ones
+original lib/crymble-ui/tutorials/tutorial-27.cr
+# the window as it opens: Apple picked, "Selected: Apple"
+snap
+# the open list, its highlight on the lowest selected row (Apple)
+click multi_combo_box
+snap
+# Cherry toggled by a typed space on its highlighted row (the list stays open; `press Space` sends the key, the list
+# toggles on the typed character): "Selected: Apple, Cherry"
+press Down
+press Down
+type text_input " "
+snap
+# Apple toggled off, then on again: crymbleui's set now holds Cherry before Apple (its insertion order), the
+# foreign side's in ascending order; both show "Selected: Apple, Cherry"
+press Up
+press Up
+type text_input " "
+snap
+type text_input " "
+snap
+# the "(select all)" header (above Apple, the list's first row: listboxitem#1), toggled by a typed space: every
+# fruit, then none
+press Up
+type text_input " "
+snap
+type text_input " "
+snap
+# a row's body picks only that fruit and closes the list: "Selected: Date"
+click listboxitem#5
+snap

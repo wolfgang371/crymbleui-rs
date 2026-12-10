@@ -1,0 +1,268 @@
+name: MSVC probe
+
+# Can the Crystal runtime, compiled into one object with -Dwithout_main and entered through Crystal.main, be linked
+# statically into a Rust program built with the MSVC toolchain, and run there? Two jobs that do not depend on each
+# other, so the second's failure never hides the first's answer:
+#   toy   - msvc_probe/toy.cr (the runtime alone: GC, an exception, a fiber, an Isolated thread, a callback into Rust)
+#           linked into msvc_probe/toy (a Rust main), in three arms, each its own job:
+#             asis    - the object and the link line exactly as `--cross-compile` prints them (dynamic C runtime)
+#             static  - Crystal `--static` and Rust `+crt-static` (the static C runtime on both sides)
+#             dynamic - the libraries Crystal itself resolves for a native build (`--verbose`; the `-dynamic` import
+#                       libraries and their DLLs), the dynamic C runtime
+#   host  - the real host library (crymbleui and SFML linked in), compiled by host/tools/compile.sh as on every
+#           system, and `cargo test -p crymbleui` through the crate's own build script, in the arms static and
+#           dynamic; it needs a crymbleui that carries the builder signatures (input `crymbleui_ref`).
+# Every Crystal compile of an object linked into Rust passes -Dskip_crystal_compiler_rt: Crystal's own 128-bit integer
+# helpers would replace Rust's in the program, and on Windows they expect their arguments another way
+# (host/tools/compile.sh says how).
+# Every command's output is in the log; what a log cannot hold well (link lines, the linker's arguments, dumpbin) is
+# uploaded as an artefact per job.
+#
+# Crystal is installed as crymbleui's own Windows CI installs it (crystal-lang/install-crystal, 1.22.2;
+# ilammy/msvc-dev-cmd for cl, link, lib, dumpbin). Rust is the runner's preinstalled rustup, MSVC host (printed).
+
+# It runs on every release tag and by hand (Actions -> MSVC probe -> Run workflow): the repository reaches GitHub only
+# as a release, so no branch ever triggers it. A red run here does not touch the release's assets (release.yml).
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      crymbleui_ref:
+        description: "host job: a branch or tag of github.com/wolfgang371/crymbleui carrying the builder signatures (empty: host/shard.yml's version from the public tags)"
+        type: string
+        default: ""
+
+# Git's bash rewrites an argument that looks like a POSIX path (`/nologo`, `/OUT:x`) for a native program: off, so the
+# MSVC tools get their options as written (paths handed to them are converted explicitly, `cygpath -w`)
+env:
+  MSYS_NO_PATHCONV: "1"
+
+jobs:
+  toy:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [ asis, static, dynamic ]
+    env:
+      ARM: ${{ matrix.arm }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # as crymbleui's release job: text as committed (no CRLF)
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: What this runner is
+        run: |
+          set -x
+          crystal --version
+          crystal env
+          rustup show
+          cargo --version
+          which cl link lib dumpbin crystal
+          ls -la "$(dirname "$(which crystal)")" || true
+          ls -la "$(cygpath -u "$(crystal env CRYSTAL_LIBRARY_PATH | cut -d';' -f1)")" || true
+
+      # Which C runtime each of Crystal's own libraries asks for: /DEFAULTLIB:LIBCMT = static (/MT), MSVCRT = dynamic
+      # (/MD). The toy's line names gc, iconv (and the system's libraries); the -dynamic ones are import libraries.
+      - name: The C runtime of Crystal's libraries
+        run: |
+          mkdir -p target/msvc_probe/lib
+          libdir="$(cygpath -u "$(crystal env CRYSTAL_LIBRARY_PATH | cut -d';' -f1)")"
+          for f in "$libdir"/gc*.lib "$libdir"/iconv*.lib "$libdir"/pcre2*.lib; do
+            [ -e "$f" ] || continue
+            echo "== $f"
+            dumpbin /nologo /directives "$(cygpath -w "$f")" | grep -i -o '/DEFAULTLIB:[^ ]*' | sort | uniq -c ||
+              echo "   (no /DEFAULTLIB: an import library, or a C runtime left to the linker)"
+          done 2>&1 | tee target/msvc_probe/lib/crt_of_crystal_libs.txt
+
+      # -Dskip_crystal_compiler_rt: Rust's 128-bit integer helpers serve the toy too; Crystal's would replace them for
+      # the Rust code as well, with another calling convention
+      - name: Compile the toy into one object (Crystal)
+        id: object
+        working-directory: target/msvc_probe/lib
+        run: |
+          set -o pipefail
+          flag=""; [ "$ARM" = static ] && flag=--static
+          crystal build ../../../msvc_probe/toy.cr -Dwithout_main -Dskip_crystal_compiler_rt --cross-compile $flag -o toy 2>&1 | tee build.log
+          grep -F '/link' build.log > toy.link
+          if [ "$ARM" = dynamic ]; then
+            # the line of a native build, whose libraries the compiler resolves itself; its link must fail (the object
+            # has no entry point), only the printed line is wanted
+            crystal build ../../../msvc_probe/toy.cr -Dwithout_main -Dskip_crystal_compiler_rt --verbose -o toy_native > native.log 2>&1 || true
+            cat native.log
+            grep -F '/link' native.log > toy.link
+          fi
+          echo "== toy.link:"; cat toy.link
+          lib /nologo /OUT:toy.lib toy.obj
+          dumpbin /nologo /directives toy.obj
+          dumpbin /nologo /symbols toy.obj | grep -E 'External .*(__udivti3|__divti3|__mulodi4|__muloti4|toy_main_v1|_CxxThrowException|__CxxFrameHandler)' || true
+
+      # Git's bash puts its own /usr/bin/link (coreutils) before MSVC's link.exe on PATH, and rustc runs `link.exe`
+      # by name in a developer prompt's environment: moved aside, so the linker is MSVC's (printed)
+      - name: MSVC's link.exe, not Git's
+        run: |
+          if [ "$(which link)" = /usr/bin/link ]; then mv /usr/bin/link.exe /usr/bin/link.exe.git; echo "moved Git's link.exe aside"; fi
+          which link
+          link '/?' | head -1 || true
+
+      - name: Link the toy into a Rust main (cargo, MSVC)
+        id: build
+        run: |
+          set -o pipefail
+          export TOY_LIB_DIR="$(cygpath -w "$PWD/target/msvc_probe/lib")"
+          export RUSTFLAGS="--print=link-args"
+          [ "$ARM" = static ] && RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          echo "RUSTFLAGS=$RUSTFLAGS"
+          cargo build -vv --manifest-path msvc_probe/toy/Cargo.toml --target-dir target/msvc_probe/cargo 2>&1 \
+            | tee target/msvc_probe/lib/cargo.log
+          dumpbin /nologo /dependents target/msvc_probe/cargo/debug/toy.exe | tee target/msvc_probe/lib/dependents.txt
+
+      - name: Run, called from the main thread
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: target/msvc_probe/cargo/debug/toy.exe
+
+      - name: Run, called from a thread Rust spawned
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: target/msvc_probe/cargo/debug/toy.exe --thread
+
+      - name: Upload what the log cannot hold well
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toy-${{ matrix.arm }}
+          path: |
+            target/msvc_probe/lib/*.log
+            target/msvc_probe/lib/*.txt
+            target/msvc_probe/lib/toy.link
+
+  host:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [ static, dynamic ]
+    env:
+      ARM: ${{ matrix.arm }}
+      CRYMBLEUI_REF: ${{ github.event.inputs.crymbleui_ref }} # an env, never pasted into a script
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: What this runner is
+        run: |
+          crystal --version
+          rustup show
+
+      # crymbleui with the builder signatures: a ref of its public repository, or host/shard.yml's version
+      - name: crymbleui (shards install)
+        working-directory: host
+        run: |
+          if [ -n "$CRYMBLEUI_REF" ]; then
+            git clone --depth 1 --branch "$CRYMBLEUI_REF" https://github.com/wolfgang371/crymbleui.git ../../crymbleui-src
+            printf 'dependencies:\n  crymble-ui:\n    path: ../../crymbleui-src\n' > shard.override.yml
+          else
+            echo "no crymbleui_ref given: host/shard.yml's version must resolve against crymbleui's public tags"
+          fi
+          shards install
+          ls -la lib
+
+      # as crymbleui's own Windows CI: setup.bat puts the vendored static SFML/CSFML libraries on LIB and INCLUDE
+      - name: Wire vendored SFML/CSFML (from setup.bat)
+        shell: cmd
+        run: |
+          call host\lib\crymble-ui\setup.bat
+          echo LIB=%LIB%>> %GITHUB_ENV%
+          echo INCLUDE=%INCLUDE%>> %GITHUB_ENV%
+          echo CSFML_INCLUDE_DIR=%CSFML_INCLUDE_DIR%>> %GITHUB_ENV%
+          echo SFML_LIBPATHS=/LIBPATH:"%SFML3%\lib\win32" /LIBPATH:"%CSFML3%\lib\win32">> %GITHUB_ENV%
+
+      # what `make -C host lib` does on Linux, with the MSVC tools, into the directory the crate's build script reads
+      # for an MSVC target (bin/debug-msvc): the object (tools/compile.sh, the library's flags on every system), its
+      # link line plus the SFML directories, crymbleui.lib, the vocabulary
+      - name: The host library (Crystal)
+        id: lib
+        working-directory: host
+        run: |
+          set -o pipefail
+          out=bin/debug-msvc
+          mkdir -p $out
+          flag=""; [ "$ARM" = static ] && flag=--static
+          sh tools/compile.sh library $out/crymbleui $flag > $out/build.log 2>&1 || { cat $out/build.log; exit 1; }
+          cat $out/build.log
+          line="$(grep -F '/link' $out/build.log)"
+          if [ "$ARM" = dynamic ]; then
+            # the line of a native build (the -dynamic import libraries), with the library's flags of compile.sh
+            crystal build src/crymbleui_host/static_entry.cr -Dwithout_main -Dskip_crystal_compiler_rt --verbose \
+              -o $out/native > $out/native.log 2>&1 || true
+            cat $out/native.log
+            line="$(grep -F '/link' $out/native.log)"
+          fi
+          echo "$line $SFML_LIBPATHS" > $out/libcrymbleui.link
+          echo "== libcrymbleui.link:"; cat $out/libcrymbleui.link
+          lib /nologo /OUT:$out/crymbleui.lib $out/crymbleui.obj
+          sh tools/compile.sh dump $out/dump $flag > $out/dump.log 2>&1 || { cat $out/dump.log; exit 1; }
+          $out/dump.exe > $out/libcrymbleui.vocab
+          cmp $out/libcrymbleui.vocab ../rust/crymbleui/vocab.txt && echo "the vocabulary is the dump's"
+
+      # Git's bash puts its own /usr/bin/link (coreutils) before MSVC's link.exe on PATH, and rustc runs `link.exe`
+      # by name in a developer prompt's environment: moved aside, so the linker is MSVC's (printed)
+      - name: MSVC's link.exe, not Git's
+        run: |
+          if [ "$(which link)" = /usr/bin/link ]; then mv /usr/bin/link.exe /usr/bin/link.exe.git; echo "moved Git's link.exe aside"; fi
+          which link
+          link '/?' | head -1 || true
+
+      # the crate's build script reads the MSVC line from bin/debug-msvc (and refuses a C runtime that does not match
+      # the library's, by name)
+      - name: cargo test -p crymbleui (MSVC)
+        id: test
+        working-directory: rust
+        run: |
+          set -o pipefail
+          export RUSTFLAGS="--print=link-args"
+          [ "$ARM" = static ] && RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          echo "RUSTFLAGS=$RUSTFLAGS"
+          cargo test -p crymbleui 2>&1 | tee ../host/bin/debug-msvc/cargo_test.log
+
+      - name: dumpbin /dependents of the test binaries
+        if: always()
+        run: |
+          for f in rust/target/debug/deps/crymbleui-*.exe rust/target/debug/deps/headless-*.exe; do
+            [ -e "$f" ] && dumpbin /nologo /dependents "$f"
+          done 2>&1 | tee host/bin/debug-msvc/dependents.txt
+
+      - name: Upload what the log cannot hold well
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-${{ matrix.arm }}
+          path: |
+            host/bin/debug-msvc/*.log
+            host/bin/debug-msvc/*.txt
+            host/bin/debug-msvc/libcrymbleui.link
+            host/bin/debug-msvc/libcrymbleui.vocab

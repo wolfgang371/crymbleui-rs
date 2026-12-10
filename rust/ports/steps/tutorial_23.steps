@@ -1,0 +1,31 @@
+# Tutorial 23: Theme Switcher: View switches crymbleui's theme (light, dark) and the window's background (the theme's,
+# dark green, dark blue: the app's app_background_color); a disabled button, a text input, a checkbox, a combo box
+original lib/crymble-ui/tutorials/tutorial-23.cr
+# the window as it opens: Current theme: light, background: theme
+snap
+# View open
+click menu#1
+snap
+# (every item is checkable: its menu stays open after it)
+# Dark Theme: the dark theme
+click menuitem#2
+snap
+# Background: Dark Green
+click menuitem#4
+snap
+# Background: Dark Blue, then View closed
+click menuitem#5
+snap
+click menu#1
+snap
+# typed text and the notifications ticked, in the dark theme on dark blue
+type text_input hello
+click checkbox#1
+snap
+# Background: Theme Default: the dark theme's
+click menu#1
+click menuitem#3
+snap
+# Light Theme
+click menuitem#1
+snap

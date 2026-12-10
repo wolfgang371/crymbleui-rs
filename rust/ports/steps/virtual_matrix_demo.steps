@@ -1,0 +1,39 @@
+original lib/crymble-ui/examples/virtual_matrix_demo.cr
+# the start: two levels of header rows and columns, merged by their spans, over 90 x 90 data cells
+snap
+# a row and a page down: the header rows stay, the row headers' merges scroll with their rows
+wheel config_matrix -1
+snap
+wheel config_matrix -12
+snap
+# sideways: the column headers' merges scroll with their columns
+click config_matrix
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+snap
+# a configuration changes: a new adapter, the matrix reads it whole
+click +#1
+snap
+click -#3
+snap
+click -#4
+snap
+click -#4
+snap
+# at a bound: the value stays, the state is written (a rebuild), the adapter kept
+click -#4
+snap
+click -#5
+snap
+wheel config_matrix -6
+snap

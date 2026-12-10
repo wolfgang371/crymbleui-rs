@@ -1,0 +1,19 @@
+# TextInputDemo: three quick-entry inputs, Submit and Reset, and the current values below
+original lib/crymble-ui/examples/text_input_demo.cr
+# the window as it opens: empty username and email, Message: 'Hello, World!'
+snap
+# the username typed: Username: 'ann'
+type text_input#1 ann
+snap
+# the email typed: Email: 'ann@example.org'
+type text_input#2 ann@example.org
+snap
+# typed into the pre-filled message
+type text_input#3 Hi
+snap
+# Submit: Form submitted!
+click Submit
+snap
+# Reset: the fields as they opened, no "Form submitted!"
+click Reset
+snap

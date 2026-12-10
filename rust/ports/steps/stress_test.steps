@@ -1,0 +1,38 @@
+# Stress Test: 400 buttons in a 20x20 grid; the selected one flashes orange on its own repeating timer, cancelled and restarted by every rebuild
+original lib/crymble-ui/examples/stress_test.cr
+# the window as it opens: 400 blue buttons, Clicks: 0 | Last: none, no timer
+snap
+# first click: 3,4 is selected, the rebuild starts its timer in build and the button is orange at once, Clicks: 1 | Last: 3,4
+click "3,4"
+snap
+# three ticks of 0.4 s: blue, orange, blue
+advance 0.4
+snap
+advance 0.4
+snap
+advance 0.4
+snap
+# another button while the first one's timer runs: the old timer is cancelled, 7,9 starts lit, 3,4 is blue, Clicks: 2 | Last: 7,9
+click "7,9"
+snap
+advance 0.4
+snap
+# a half tick, then the same button again: cancel, rebuild, a new timer, lit again (the phase restarts), Clicks: 3
+advance 0.2
+click "7,9"
+snap
+# the new timer is 0.4 s after the click, not after the earlier tick: 0.2 s gives no tick, 0.2 s more gives one
+advance 0.2
+snap
+advance 0.2
+snap
+# a long advance in one pass
+advance 1.2
+snap
+# a third button (row and column differ, neither the first): 12,17, Clicks: 4 | Last: 12,17
+click "12,17"
+snap
+advance 0.4
+snap
+advance 0.4
+snap

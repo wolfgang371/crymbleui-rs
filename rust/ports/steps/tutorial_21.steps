@@ -1,0 +1,8 @@
+# Tutorial 21: Custom Widgets: two InfoCards (composites of a vstack), three ColoredCircles (custom widgets), two
+# FancyCards (decorated containers: a background under their texts, a frame over them)
+original lib/crymble-ui/tutorials/tutorial-21.cr
+# the window as it opens (an app without actions: every class named in the tree by its class)
+snap
+# a click reaches a widget by its class's name: the first circle (it does nothing, in the original too)
+click ColoredCircle#1
+snap

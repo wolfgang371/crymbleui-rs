@@ -1,0 +1,13 @@
+# Tutorial 28: Tabs: a panel with two tab pages, each with a counting button and a shortcut
+original lib/crymble-ui/tutorials/tutorial-28.cr
+# the window as it opens: the Summary page forward, counted on this page: 0
+snap
+# the button of the forward page: counted on this page: 1
+click count_one
+snap
+# Ctrl+2 while the first page is forward: the second page's counter changes
+press Ctrl+Num2
+snap
+# Ctrl+1 counts the forward page's button too
+press Ctrl+Num1
+snap

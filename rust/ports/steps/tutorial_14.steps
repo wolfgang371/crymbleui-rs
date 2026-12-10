@@ -1,0 +1,15 @@
+# Tutorial 14: Popup & Overlays: a button that shows and hides a popup holding a button that closes it
+original lib/crymble-ui/tutorials/tutorial-14.cr
+# the window as it opens: Show Popup, no popup
+snap
+# the popup shown: the button reads Hide Popup
+click "Show Popup"
+snap
+# the popup hidden again
+click "Hide Popup"
+snap
+# shown once more, then closed by its own button
+click "Show Popup"
+snap
+click "Close me"
+snap

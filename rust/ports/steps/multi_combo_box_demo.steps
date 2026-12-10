@@ -1,0 +1,30 @@
+# Demo for the MultiComboBox: two multi-select combo boxes, the fruits with crymbleui's default label, the veggies with
+# a `summary:` of their own ("N of M"), each with a readout above it
+original lib/crymble-ui/examples/multi_combo_box_demo.cr
+# the window as it opens: no fruit, the veggies Pea and Kale ("2 of 5")
+snap
+# the fruits list open, its highlight on the first row; Apple toggled by a typed space (the list stays open):
+# fruits = ["Apple"], the default label names it
+click fruits
+snap
+type text_input " "
+snap
+# Down, a space: Banana too: "2 of 6 (Apple, Ban...)"
+press Down
+type text_input " "
+snap
+# a row's body picks only that fruit and closes the list: fruits = ["Date"]
+click listboxitem#5
+snap
+# the veggies list open; the "(select all)" header toggled by a typed space: every veggie, "5 of 5", then none, "(none)"
+click veggies
+snap
+press Up
+press Up
+type text_input " "
+snap
+type text_input " "
+snap
+# a row's body picks only Bean and closes the list: "1 of 5"
+click listboxitem#4
+snap

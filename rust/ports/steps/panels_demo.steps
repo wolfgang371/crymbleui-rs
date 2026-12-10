@@ -1,0 +1,23 @@
+# Window Panels Demo (V2): three floating panels (Tools, Inspector, Info); Info counts the open panels in the tree the build before made
+original lib/crymble-ui/examples/panels_demo.cr
+# the window as it opens: Click count: 0, Open Panels: 3
+snap
+# the Tools panel's buttons: Click count and the Inspector follow (2, even, positive), then -1 (odd, negative)
+click Increment
+click Increment
+snap
+click Reset
+click Decrement
+snap
+# Inspector closed by its X: the close asks for a rebuild, whose build counts the tree in which it is closed: Open Panels: 2
+close inspector_panel
+snap
+# a click that rebuilds (a state write): Inspector stays closed (reconcile carries it), still 2; Click count: 0
+click Increment
+snap
+# Tools closed too: Open Panels: 1
+close tools_panel
+snap
+# the window's close button: no on_closed, so the app quits (headless: counted in the tree)
+close
+snap

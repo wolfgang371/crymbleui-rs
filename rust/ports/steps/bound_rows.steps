@@ -1,0 +1,36 @@
+# The proof of two-way binding: a bound form and keyed rows against their Crystal twin (Sources the twin keeps;
+# the host keeps the port's)
+original spec/twins/bound_rows.cr Twins::BoundRows
+snap
+# typed into the bound input: the field written, nothing rebuilt (the greeting waits); the second input on the same
+# binding shows it at once, and an edit there shows in the first
+type name Zed
+snap
+type echo !
+snap
+click inc
+snap
+# the combo box's list open, then its third item picked by the mouse
+click pick
+snap
+click listboxitem#3
+snap
+# the checkbox, then a long edit in row b (its input scrolls)
+click done
+type in_b 0123456789abcdefghijklmnop
+snap
+# the rows rotate: row b keeps its input's edit, caret, scroll and focus
+advance 1.0
+snap
+press Backspace
+snap
+# a row inserted second; the caret to the start of the focused row b
+advance 1.0
+press Home
+snap
+# the first row leaves
+advance 1.0
+snap
+press Delete
+click inc
+snap

@@ -1,0 +1,64 @@
+# RecursiveGridDemo: a static grid whose A spans a nested grid's two rows, and an interactive grid edited by its cells' T/B/L/R/Sub buttons
+original lib/crymble-ui/examples/recursive_grid_demo.cr
+# the window as it opens: edit mode on, the interactive grid one cell "Hello"
+snap
+# R on Hello: a column right of it, [[Hello, 1]]
+click R
+snap
+# B on Hello (the first cell): a row below it, [[Hello, 1], [2, 3]]
+click B#1
+snap
+# L on 3 (the fourth cell: row 2, column 2): a column left of column 2, [[Hello, 4, 1], [2, 5, 3]]
+click L#4
+snap
+# T on 5 (the fifth cell: row 2, column 2): a row above row 2, [[Hello, 4, 1], [6, 7, 8], [2, 5, 3]]
+click T#5
+snap
+# Sub on 4 (the second cell: row 1, column 2): a subgrid [[4]] in its place (in the tree after the eight plain cells)
+click Sub#2
+snap
+# inside the subgrid: R on 4 (its cell is the ninth), [[4, 9]]; then B on 4, [[4, 9], [10, 11]]: row 1's other cells span its two rows
+click R#9
+snap
+click B#9
+snap
+# a content button (its action is empty)
+click Hello
+snap
+# edit mode off: plain buttons, no border; a content button there (empty action); edit mode on again
+click checkbox
+snap
+click 11
+snap
+click checkbox
+snap
+# the static grid's buttons, each once (empty actions)
+click A
+snap
+click B1
+snap
+click B2
+snap
+# edits on cells whose row and column differ (a row/column mix-up shows), and two levels deep (a path walked by
+# its last level only shows)
+# T on 8 (row 2, column 3), then L on 14 (row 2, column 3)
+click T#5
+snap
+click L#5
+snap
+# R on 15 (row 1, column 3), then B on 19, the cell R made (row 1, column 4)
+click R#2
+snap
+click B#3
+snap
+# Sub on 9 (the subgrid's row 1, column 2): a grid two levels deep; then R on 9 inside it
+click Sub#26
+snap
+click R#28
+snap
+# inside the grid two levels deep, [[9, 28]]: T on 28 (row 1, column 2), [[29, 30], [9, 28]]; then L on 28 (row 2,
+# column 2), [[29, 31, 30], [9, 32, 28]]
+click T#29
+snap
+click L#31
+snap

@@ -1,0 +1,41 @@
+# Tutorial 22's sheet without merges against its Crystal twin: sticky headers, header sizes, cells of every kind
+original spec/twins/matrix.cr Twins::Sticky
+snap
+wheel matrix -1
+snap
+wheel matrix -12
+snap
+wheel matrix 13
+type matrix Zed
+press Enter
+snap
+# the write-back rebuilt the matrix: a click gives it the keyboard, the cursor at the centre cell (5, 3); then down to
+# the button cell (11, 5), which Space clicks: the app's state toggles
+click matrix
+press Down
+press Down
+press Down
+press Down
+press Down
+press Down
+press Right
+press Right
+press Space
+snap
+click "200²"
+snap
+wheel matrix -40
+snap
+# a typed cell scrolled out of view and back keeps its text and its focus; typing goes on, Enter ends it
+type matrix Ab
+wheel matrix -12
+snap
+wheel matrix 12
+snap
+type matrix C
+press Enter
+snap
+# a selection by keyboard
+press Shift+Down
+press Shift+Right
+snap

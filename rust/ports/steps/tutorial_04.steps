@@ -1,0 +1,13 @@
+# Tutorial 04: HStack Layout: a text above three buttons in a row
+original lib/crymble-ui/tutorials/tutorial-04.cr
+# the window as it opens
+snap
+# the left button: its action prints "Left clicked"
+click Left
+snap
+# the middle button: its action prints "Middle clicked"
+click Middle
+snap
+# the right button: its action prints "Right clicked"
+click Right
+snap

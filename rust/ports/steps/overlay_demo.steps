@@ -1,0 +1,15 @@
+# OverlayDemo: three buttons on the root layer, a full-window overlay layer with a text, a CPU monitor and Button 4
+original lib/crymble-ui/examples/overlay_demo.cr
+# the window as it opens: the overlay's text and Button 4 drawn over the root layer's buttons
+snap
+# Button 1 (root layer): prints "Button 1!"
+click "Button 1"
+snap
+# Button 2 (root layer) lies under the overlay's Button 4, in the original too: no act reaches it
+covered "Button 2"
+# Button 3 (root layer): prints "Button 3!"
+click "Button 3"
+snap
+# Button 4 (overlay layer): prints "Button 4!"
+click "Button 4"
+snap

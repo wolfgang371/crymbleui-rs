@@ -1,0 +1,25 @@
+# StatusBarApp: three buttons with a hover text each in their user data, the status bar showing the hovered one's
+original lib/crymble-ui/examples/statusbar_demo.cr
+# the window as it opens: Clicks: 0, the status bar "Ready" (no pointer yet)
+snap
+# the pointer onto each button: its hover text in the status bar
+hover "Increment Counter"
+snap
+hover "Decrement Counter"
+snap
+hover "Reset Counter"
+snap
+# onto the status bar, which has no user data: "Ready" again
+hover statusbar
+snap
+# a click under the pointer: its rebuild shows "Ready" (the build's), and the frame after it the hover text again
+hover "Increment Counter"
+click "Increment Counter"
+snap
+click "Increment Counter"
+hover "Decrement Counter"
+click "Decrement Counter"
+snap
+hover "Reset Counter"
+click "Reset Counter"
+snap

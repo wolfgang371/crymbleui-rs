@@ -1,0 +1,10 @@
+# Tutorial 08: ComboBox: a dropdown of fruits and a text naming the selected one
+original lib/crymble-ui/tutorials/tutorial-08.cr
+# the window as it opens: You selected: Apple
+snap
+# the open list
+click combo_box
+snap
+# the third item: You selected: Cherry
+click listboxitem#3
+snap

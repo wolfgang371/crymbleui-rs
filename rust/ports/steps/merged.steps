@@ -1,0 +1,58 @@
+# Tutorial 22's merged headers, a data block and a merge across the pinned rows, against their Crystal twin
+original spec/twins/matrix.cr Twins::Merged
+snap
+# a click at the matrix's centre lands inside the merge (6, 2)-(8, 3), off its top-left: on its input; an edit of it
+click matrix
+type matrix Z
+press Enter
+snap
+# a selection from the merge across its neighbours: Shift and the arrows
+press Shift+Down
+press Shift+Right
+press Shift+Down
+snap
+# one row: the pinned merge keeps its header part, its data rows scroll under it
+wheel matrix -1
+snap
+wheel matrix -2
+snap
+# sideways by the keyboard cursor: the header rows' spans scroll with their columns
+click matrix
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+snap
+wheel matrix 3
+snap
+# the spans change at a rebuild: the block moves, the pinned merge ends
+click Regroup
+snap
+wheel matrix -12
+snap
+wheel matrix 12
+snap
+click Regroup
+snap
+# an empty matrix (no line at all), clicked and navigated; then its lines back
+click Empty
+snap
+click matrix
+press Down
+press Right
+snap
+click Empty
+snap
+# a change: the block glows and fades over 3 s of the held clock, asked every frame while it fades
+click Change
+snap
+advance 1
+snap
+advance 1.5
+snap
+advance 1
+snap

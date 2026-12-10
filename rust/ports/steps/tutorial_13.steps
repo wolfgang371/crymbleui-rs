@@ -1,0 +1,49 @@
+# Tutorial 13: MenuBar: File, Edit and Help menus; each item sets the status line, Quit quits
+original lib/crymble-ui/tutorials/tutorial-13.cr
+# the window as it opens: Status: Ready
+snap
+# File open: New, Open, Save, Quit
+click menu#1
+snap
+# New: Status: New file
+click menuitem#1
+snap
+# Open: Status: Open file
+click menu#1
+click menuitem#2
+snap
+# Save: Status: Save file
+click menu#1
+click menuitem#3
+snap
+# Edit open: Undo, Redo, Cut, Copy, Paste
+click menu#2
+snap
+# Undo: Status: Undo
+click menuitem#1
+snap
+# Redo: Status: Redo
+click menu#2
+click menuitem#2
+snap
+# Cut: Status: Cut
+click menu#2
+click menuitem#3
+snap
+# Copy: Status: Copy
+click menu#2
+click menuitem#4
+snap
+# Paste: Status: Paste
+click menu#2
+click menuitem#5
+snap
+# Help open, About: Status: About CrymbleUI
+click menu#3
+snap
+click menuitem#1
+snap
+# File, Quit: headless, a quit closes no window (no window is open), so the screen stays as it is
+click menu#1
+click menuitem#4
+snap

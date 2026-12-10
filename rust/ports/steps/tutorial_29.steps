@@ -1,0 +1,33 @@
+# Tutorial 29: Testing it headless: a to-do list with an input, Add, and per item a checkbox and Remove
+original lib/crymble-ui/tutorials/tutorial-29.cr
+# the window as it opens: an empty input, Add, 0 open
+snap
+# Add with an empty draft: nothing is added (the blank branch), 0 open (a draft of spaces only, blank too, cannot be
+# typed: `type` drops the spaces before its text, and `press Space` types nothing)
+click add
+snap
+# a draft typed and added: item 1 "Milk", the input empty again, 1 open
+type new_title Milk
+snap
+click add
+snap
+# two more: item 2 "Bread" and item 3 "Eggs", 3 open
+type new_title Bread
+click add
+type new_title Eggs
+click add
+snap
+# the items' actions act on one that is neither the first nor the last, so that an action by position (the first
+# item, or the n-th) shows: item 2 done, then not done again: 2 open, then 3 open
+click done_2
+snap
+click done_2
+snap
+# item 2 removed: Milk and Eggs are left, 2 open; then item 3, now the second in the list, done: 1 open
+click remove_2
+snap
+click done_3
+snap
+# item 1 removed: Eggs alone, done, 0 open
+click remove_1
+snap

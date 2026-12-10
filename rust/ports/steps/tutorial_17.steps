@@ -1,0 +1,33 @@
+# Tutorial 17: Keyboard Shortcuts: menu items and buttons with shortcuts; the message shows the last one
+original lib/crymble-ui/tutorials/tutorial-17.cr
+# the window as it opens: Try the shortcuts!
+snap
+# the menu items by their shortcuts: New (Ctrl+N), then Save (Ctrl+S)
+press Ctrl+N
+snap
+press Ctrl+S
+snap
+# the buttons by their shortcuts: Open (Ctrl+O), then Print (Ctrl+P)
+press Ctrl+O
+snap
+press Ctrl+P
+snap
+# the menu by the mouse, each item once (as well as by its shortcut): File open, New; then File, Save
+click menu#1
+snap
+click menuitem#1
+snap
+click menu#1
+click menuitem#2
+snap
+# the buttons by the mouse: Open, Print
+click Open
+snap
+click Print
+snap
+# Quit by its shortcut, then by the mouse (File, Quit): headless, a quit closes no window, so the screen stays as it is
+press Ctrl+Q
+snap
+click menu#1
+click menuitem#3
+snap

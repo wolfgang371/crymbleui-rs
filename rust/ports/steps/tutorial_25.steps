@@ -1,0 +1,22 @@
+# Tutorial 25: TreeNode: collapsible sections in a scroll view; Interactive Example holds a counting button, About
+# the version of crymbleui (the original asks `shards version` in the directory it runs in: crymbleui's checkout)
+original lib/crymble-ui/tutorials/tutorial-25.cr
+# the window as it opens: Getting Started, Widgets and Basic Widgets expanded
+snap
+# (a node's header: header#n in tree order - Getting Started 1, Widgets 2, Basic Widgets 3, Layout Widgets 4, Advanced
+# Widgets 5, Interactive Example 6, About 7; a node's centre lies in its content when it is expanded)
+# Basic Widgets collapsed, Layout Widgets expanded
+click header#3
+click header#4
+snap
+# Widgets collapsed: Interactive Example and About come up
+click header#2
+snap
+# Interactive Example expanded, its button clicked twice: Clicked: 2 times
+click header#6
+click "Click me"
+click "Click me"
+snap
+# About expanded: CrymbleUI v<the version>
+click header#7
+snap

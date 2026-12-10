@@ -1,0 +1,191 @@
+# CrymbleUI Showcase Demo: a menubar, six panels (controls, a scroll view, drag and drop, a recursive grid, a matrix,
+# extras with images and the custom widgets), a popup and a statusbar
+original lib/crymble-ui/examples/showcase_demo.cr
+# the window as it opens: "Ready | Theme: Light | Counter: 0"; the three logos (plain, red, blue) compared by the
+# image log: key, bytes' digest, place and tint
+snap
+# the counter: +, + (Counter: 2), then - (Counter: 1)
+click "+"
+click "+"
+snap
+click "-"
+snap
+# Reset by its shortcut (nothing holds the keyboard yet): "Counter reset"; then + and Reset by the mouse
+press Ctrl+R
+snap
+click "+"
+click Reset
+snap
+# File: the open menu, then each item by the mouse (New, Open, Save; Quit comes last)
+click menu#1
+snap
+click menuitem#1
+snap
+click menu#1
+click menuitem#2
+snap
+click menu#1
+click menuitem#3
+snap
+# Edit: the open menu, then Undo, Redo, Cut, Copy, Paste
+click menu#2
+snap
+click menuitem#1
+snap
+click menu#2
+click menuitem#2
+snap
+click menu#2
+click menuitem#3
+snap
+click menu#2
+click menuitem#4
+snap
+click menu#2
+click menuitem#5
+snap
+# View: Zoom In, Zoom Out, Reset Zoom
+click menu#3
+snap
+click menuitem#1
+snap
+click menu#3
+click menuitem#2
+snap
+click menu#3
+click menuitem#3
+snap
+# Help: About, Shortcuts
+click menu#4
+snap
+click menuitem#1
+snap
+click menu#4
+click menuitem#2
+snap
+# the menu shortcuts: Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+X, Ctrl+C, Ctrl+V (each sets the status)
+press Ctrl+N
+snap
+press Ctrl+O
+press Ctrl+S
+snap
+press Ctrl+Z
+press Ctrl+Y
+snap
+press Ctrl+X
+press Ctrl+C
+press Ctrl+V
+snap
+# the name input: typed (no rebuild shows it but the input's own text), then Enter
+type text_input#1 Ann
+snap
+press Enter
+snap
+# the theme combo box: open, then Dark (Theme.set: every panel dark), "Theme: Dark" in the statusbar
+click combo_box
+snap
+click listboxitem#2
+snap
+# the feature checkbox twice: OFF (Status: Inactive), ON (Status: Active)
+click checkbox#1
+snap
+click checkbox#1
+snap
+# the tristate checkbox three times: Unchecked, Checked, Indeterminate
+click checkbox#2
+snap
+click checkbox#2
+snap
+click checkbox#2
+snap
+# the scroll view: 5 items more (15), scrolled down
+click "Add 5"
+snap
+wheel ScrollView -3
+snap
+# remove 5 four times: 10, 5, 0, and 0 again (the lower bound)
+click "Remove 5"
+click "Remove 5"
+snap
+click "Remove 5"
+snap
+click "Remove 5"
+snap
+click "Add 5"
+snap
+# drag and drop: each draggable onto its zone, then each onto the zone that refuses it
+drag "Text A" "Text Zone"
+snap
+drag Widget "Widget Zone"
+snap
+drag "Text A" "Widget Zone" refused
+drag Widget "Text Zone" refused
+snap
+# a drag held over the text zone (the ghost, the zone highlighted), released there
+hold "Text A" "Text Zone"
+snap
+release
+snap
+# a drag held over the heading (no zone), released: nothing dropped
+hold Widget "Drag items to zones:"
+snap
+release
+snap
+# the recursive grid's buttons: A, B1, B2 (the nested grid), C, D
+click A
+snap
+click B1
+snap
+click B2
+snap
+click C
+snap
+click D
+snap
+# the matrix: scrolled down, a cell typed into (written back into the adapter, no rebuild), Enter ends it
+wheel showcase_matrix -3
+snap
+type showcase_matrix Zed
+press Enter
+snap
+# a rebuild (the counter): does the typed cell keep its text?
+click "+"
+snap
+wheel showcase_matrix 3
+snap
+# the popup: shown, closed by its Close button; shown again, hidden by the toggle
+click "Show Popup"
+snap
+click Close
+snap
+click "Show Popup"
+snap
+click "Hide Popup"
+snap
+# the disabled button: the click changes nothing
+click Disabled
+snap
+# the tree node: collapsed by its header, then a rebuild
+click "Custom Widgets"
+snap
+click "+"
+snap
+# back to the light theme
+click combo_box
+click listboxitem#1
+snap
+# the Controls panel's maximize button, left of its close button in the title bar, clicked at its place (the panel
+# has no id: its target is its title): the panel fills the window; then its button again, where it is now: back
+click Controls 251 15
+snap
+click Controls 911 15
+snap
+# not in the steps: the Controls panel's close button (`close Controls` is refused: "the panel has no id" - crymbleui's
+# testing Driver finds a panel by its id; its X is no target of its own), and dragging or resizing a panel (no act
+# moves a panel: `drag` and `hold` take a draggable, and a panel's title bar is none)
+# Quit, by the mouse and by Ctrl+Q (headless nothing closes: the tree counts the quits)
+click menu#1
+click menuitem#4
+snap
+press Ctrl+Q
+snap

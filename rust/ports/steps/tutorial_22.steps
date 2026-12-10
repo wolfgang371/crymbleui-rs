@@ -1,0 +1,80 @@
+# Tutorial 22: VirtualMatrix with Sticky Headers: a 100 x 100 sheet under two header rows and beside two header
+# columns, merged by their spans (4, then 2), cells of every kind (texts, inputs, a checkbox, a button)
+original lib/crymble-ui/tutorials/tutorial-22.cr
+# the start: the corner's two merged cells, the header rows' spans of 4 and 2 columns, the header columns' of 4 and 2
+# rows; the checkbox cell (10, 5) on white, the button cell (11, 5)
+snap
+# the toolbar's checkbox: its action is empty, it toggles itself (no rebuild), twice
+click checkbox#1
+snap
+click checkbox#1
+snap
+# the cell's checkbox (white background) by the keyboard - a matrix's cell is no click target of its own: a click gives
+# the matrix the keyboard, its cursor at the clicked cell (9, 4), one down and one right is the checkbox (10, 5): no
+# action, Space toggles it, twice
+click matrix
+press Down
+press Right
+press Space
+snap
+press Space
+snap
+# the same checkbox by the mouse, as a user clicks it: a point inside the matrix, on the checkbox of cell (10, 5)
+# (the matrix's keyboard and cursor go there too), twice
+click matrix 490 282
+snap
+click matrix 490 282
+snap
+# the button cell (11, 5), one down: Space clicks it, the app's state toggles (a rebuild): the toolbar's checkbox
+# shows it; then back
+press Down
+press Space
+snap
+press Space
+snap
+# a cell typed into (the click's cell, (9, 4)): written back into the adapter's hash (no state write), Enter ends it;
+# a rebuild (the size button of the size shown: no new adapter) keeps it
+type matrix Zed
+press Enter
+snap
+click "100²"
+snap
+# a row and a page down: the header rows stay, the row headers' merges scroll with their rows (a span cut at the top)
+wheel matrix -1
+snap
+wheel matrix -12
+snap
+# sideways by the keyboard: the column headers' merges scroll with their columns
+click matrix
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+press Right
+snap
+# 1000 x 1000: a new adapter (the size changed), the matrix reads it whole; scrolled far down
+click "1000²"
+snap
+wheel matrix -400
+snap
+# 10000 x 10000: header letters far past "z"
+click "10000²"
+snap
+wheel matrix -4000
+snap
+# back to 100: a new adapter again (the typed cell's edit is gone); a cell typed into, then 100 once more: a
+# rebuild, the adapter kept (the edit stays)
+click "100²"
+snap
+type matrix Ab
+press Enter
+snap
+click "100²"
+snap

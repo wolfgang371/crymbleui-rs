@@ -1,0 +1,6 @@
+target/
+/host/bin/
+/host/lib/
+.shards/
+*.o
+*.a

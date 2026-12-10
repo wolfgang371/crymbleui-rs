@@ -1,0 +1,11 @@
+# Tutorial 11: Styling Widgets: texts at five sizes, a coloured text and three coloured buttons
+original lib/crymble-ui/tutorials/tutorial-11.cr
+# the window as it opens
+snap
+# each coloured button once (their actions are empty)
+click Red
+snap
+click Green
+snap
+click Blue
+snap

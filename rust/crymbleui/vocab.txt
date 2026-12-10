@@ -1,0 +1,950 @@
+# crymbleui vocabulary (crymbleui-host, derive.cr): element CrymbleUI::DSL::BuilderMethods, CrymbleUIHost::Builders; compose CrymbleUIHost::Composites; paint CrymbleUI::PrimitiveBuilder; query CrymbleUIHost::Queries, CrymbleUIHost::Global::Theme; command CrymbleUIHost::Commands; answers CrymbleUIHost::Foreign
+wire 22
+callbacks user build event measure paint grid answer kinds
+version 1.12.0
+struct Color r:u8 g:u8 b:u8 a:u8=255
+  const white 255 255 255 255
+  const red 255 0 0 255
+  const green 0 255 0 255
+  const blue 0 0 255 255
+struct ImageSource key:str bytes:opt:bytes=nil
+struct Rect x:f64 y:f64 width:f64 height:f64
+  const zero 0.0 0.0 0.0 0.0
+struct Vec2 x:f64 y:f64
+  const zero 0.0 0.0
+struct Size width:f64 height:f64
+  const zero 0.0 0.0
+  const infinite Infinity Infinity
+struct ThemeData name:str app_background:struct:Color text_default:struct:Color button_text:struct:Color button_background:struct:Color button_border:struct:Color input_text:struct:Color input_background:struct:Color input_border:struct:Color input_border_focused:struct:Color input_placeholder:struct:Color input_selection:struct:Color checkbox_text:struct:Color checkbox_box:struct:Color checkbox_check:struct:Color menu_text:struct:Color menu_background:struct:Color menu_hover:struct:Color menu_border:struct:Color menu_item_text:struct:Color menu_item_shortcut:struct:Color menu_item_hover:struct:Color menubar_background:struct:Color menubar_border:struct:Color panel_title_bar:struct:Color panel_title_bar_active:struct:Color panel_title_bar_inactive:struct:Color panel_title_text:struct:Color panel_border:struct:Color panel_background:struct:Color popup_background:struct:Color popup_border:struct:Color statusbar_text:struct:Color statusbar_background:struct:Color statusbar_border:struct:Color scrollbar_track:struct:Color scrollbar_thumb:struct:Color scrollbar_arrow:struct:Color combo_text:struct:Color combo_background:struct:Color combo_border:struct:Color combo_hover:struct:Color combo_selected:struct:Color separator_color:struct:Color grid_content_background:struct:Color grid_cursor_band:struct:Color grid_cursor_flash:struct:Color ruler_background:struct:Color ruler_label:struct:Color ruler_line:struct:Color drag_highlight:struct:Color drag_ghost:struct:Color dropzone_hover:struct:Color dropzone_background:struct:Color brightness_hover:f64 brightness_focus:f64 brightness_drag_opacity:f64 brightness_cursor_delta:i32
+  oneway its constructor's all_colors has no getter
+struct BoxConstraints min_width:f64=0.0 max_width:f64=Infinity min_height:f64=0.0 max_height:f64=Infinity
+  const expand Infinity Infinity Infinity Infinity
+struct Percent value:f64
+enum ScrollDirection Vertical=0 Horizontal=1 Both=2
+enum ExpandedFit Tight=0 Loose=1
+enum TextAlign Left=0 Center=1 Right=2
+enum CheckState Unchecked=0 Checked=1 Indeterminate=2
+enum TextInputMode QuickEntry=0 FullEdit=1
+enum Alignment None=0 TopLeft=1 TopCenter=2 TopRight=3 MiddleLeft=4 Center=5 MiddleRight=6 BottomLeft=7 BottomCenter=8 BottomRight=9
+enum SplitDirection Horizontal=0 Vertical=1
+enum WidgetState Clean=0 NeedsRender=1 NeedsLayout=2
+enum TextInputEvent Change=0 Submit=1 Cancel=2 Blur=3 ArrowUp=4 ArrowDown=5 Toggle=6
+enum ThemeName light=0 dark=1
+call element 0 vstack children VStack
+  arg id opt:str opt nil
+  arg spacing f64 opt 10.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call element 1 hstack children HStack
+  arg id opt:str opt nil
+  arg spacing f64 opt 10.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call element 2 flow children FlowLayout
+  arg id opt:str opt nil
+  arg hspacing f64 opt 8.0
+  arg vspacing f64 opt 4.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call element 3 scroll_view children ScrollView
+  arg id opt:str opt nil
+  arg direction enum:ScrollDirection opt ScrollDirection::Vertical
+  arg spacing f64 opt 0.0
+  arg padding f64 opt 0.0
+  arg max_height opt:f64 opt nil
+  arg max_width opt:f64 opt nil
+  arg keep_content_width bool opt false
+call element 4 combo_box cb(i32,str) ComboBox
+  arg items arr:str opt [] of String
+  arg selected i32 opt 0
+  arg width opt:f64 opt nil
+  arg id opt:str opt nil
+  arg text_background_color opt:struct:Color opt nil
+  arg text_background_colors opt:arr:struct:Color opt nil
+call element 5 combo_box none ComboBox
+  arg items arr:str opt [] of String
+  arg selected i32 opt 0
+  arg width opt:f64 opt nil
+  arg id opt:str opt nil
+  arg text_background_color opt:struct:Color opt nil
+  arg text_background_colors opt:arr:struct:Color opt nil
+call element 6 combo_box none ComboBox
+  arg items arr:str req
+  arg bind bind:i32 req
+  arg width opt:f64 opt nil
+  arg id opt:str opt nil
+  arg text_background_color opt:struct:Color opt nil
+  arg text_background_colors opt:arr:struct:Color opt nil
+  arg on_select opt:cb(i32,str) opt nil
+call element 7 combo_box cb(set:i32) MultiComboBox
+  arg items arr:str req
+  arg selected set:i32 req
+  arg width opt:f64 opt nil
+  arg id opt:str opt nil
+  arg summary opt:fn(set:i32->str) opt nil
+  arg text_background_colors opt:arr:struct:Color opt nil
+call element 8 combo_box none MultiComboBox
+  arg items arr:str req
+  arg selected set:i32 req
+  arg width opt:f64 opt nil
+  arg id opt:str opt nil
+  arg summary opt:fn(set:i32->str) opt nil
+  arg text_background_colors opt:arr:struct:Color opt nil
+call element 9 expanded children Expanded
+  arg id opt:str opt nil
+  arg fill_area bool opt false
+  arg flex i32 opt 1
+  arg fit enum:ExpandedFit opt Expanded::Fit::Tight
+call element 10 spacer none Expanded
+  arg flex i32 opt 1
+call element 11 flexible children Expanded
+  arg id opt:str opt nil
+  arg flex i32 opt 1
+call element 12 fitted children Fitted
+  arg id opt:str opt nil
+call element 13 recursive_grid ret:arr:arr:el RecursiveGrid
+  arg id opt:str opt nil
+  arg spacing f64 opt 0.0
+  arg border_color opt:struct:Color opt nil
+  arg cell_background_color opt:struct:Color opt nil
+call element 14 window children Window
+  arg title str req
+  arg width i32 req
+  arg height i32 req
+  arg id opt:str opt nil
+call element 15 text none Text
+  arg content str req
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg color opt:struct:Color~ThemeColorRef opt nil
+  arg background_color opt:struct:Color opt nil
+  arg padding f64 opt 0.0
+call element 16 button cb() Button
+  arg label str req
+  arg shortcut opt:str opt nil
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color~ThemeColorRef opt nil
+  arg background_color opt:struct:Color~ThemeColorRef opt nil
+  arg border_color opt:struct:Color~ThemeColorRef opt nil
+  arg text_align enum:TextAlign opt TextAlign::Center
+  arg padding f64 opt 10.0
+  arg user_data userdata opt nil
+call element 17 statusbar none StatusBar
+  arg text str opt "Ready"
+  arg id opt:str opt nil
+  arg font_scale i32 opt -1
+  arg text_color opt:struct:Color opt nil
+  arg background_color opt:struct:Color opt nil
+  arg border_color opt:struct:Color opt nil
+  arg height f64 opt 24.0
+  arg padding f64 opt 5.0
+call element 18 image none Image
+  arg path str req
+  arg id opt:str opt nil
+  arg tint struct:Color opt Color.white
+  arg width opt:f64 opt nil
+  arg height opt:f64 opt nil
+call element 19 image none Image
+  arg source struct:ImageSource req
+  arg id opt:str opt nil
+  arg tint struct:Color opt Color.white
+  arg width opt:f64 opt nil
+  arg height opt:f64 opt nil
+call element 20 checkbox cb() Checkbox
+  arg label str req
+  arg checked bool req
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg box_scale i32 opt 0
+  arg box_color opt:struct:Color opt nil
+  arg check_color opt:struct:Color opt nil
+  arg spacing f64 opt 8.0
+  arg background_color opt:struct:Color opt nil
+call element 21 checkbox cb() Checkbox
+  arg label str req
+  arg state enum:CheckState req
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg box_scale i32 opt 0
+  arg box_color opt:struct:Color opt nil
+  arg check_color opt:struct:Color opt nil
+  arg spacing f64 opt 8.0
+  arg background_color opt:struct:Color opt nil
+call element 22 checkbox none Checkbox
+  arg label str req
+  arg bind bind:bool req
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg box_scale i32 opt 0
+  arg box_color opt:struct:Color opt nil
+  arg check_color opt:struct:Color opt nil
+  arg spacing f64 opt 8.0
+  arg background_color opt:struct:Color opt nil
+  arg on_click opt:cb() opt nil
+call element 23 text_input cb(str) TextInput
+  arg value str opt ""
+  arg id opt:str opt nil
+  arg width opt:f64 opt nil
+  arg placeholder str opt ""
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg background_color opt:struct:Color opt nil
+  arg border_color opt:struct:Color opt nil
+  arg focused_border_color opt:struct:Color opt nil
+  arg placeholder_color opt:struct:Color opt nil
+  arg padding f64 opt 4.0
+  arg mode enum:TextInputMode opt TextInputMode::FullEdit
+  arg user_data userdata opt nil
+  arg multiline bool opt false
+call element 24 text_input none TextInput
+  arg value str opt ""
+  arg id opt:str opt nil
+  arg width opt:f64 opt nil
+  arg placeholder str opt ""
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg background_color opt:struct:Color opt nil
+  arg border_color opt:struct:Color opt nil
+  arg focused_border_color opt:struct:Color opt nil
+  arg placeholder_color opt:struct:Color opt nil
+  arg padding f64 opt 4.0
+  arg mode enum:TextInputMode opt TextInputMode::FullEdit
+  arg user_data userdata opt nil
+  arg on_event opt:cb(str,enum:TextInputEvent) opt nil
+  arg bind opt:bind:str opt nil
+  arg multiline bool opt false
+call element 25 cpu_monitor none CPUMonitor
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color struct:Color opt Theme.current.text_default
+call element 26 window_panel children WindowPanel
+  arg title str req
+  arg x f64 req
+  arg y f64 req
+  arg width f64 req
+  arg height f64 req
+  arg z_index i32 opt 0
+  arg closeable bool opt true
+  arg draggable bool opt true
+  arg resizable bool opt true
+  arg id opt:str opt nil
+  arg home_focus opt:str opt nil
+call element 27 layer children LayerBox
+  arg x opt:f64 opt nil
+  arg y opt:f64 opt nil
+  arg width opt:f64 opt nil
+  arg height opt:f64 opt nil
+  arg z_index i32 opt 0
+  arg background_color struct:Color opt Color.new(0, 0, 0, 0)
+  arg id opt:str opt nil
+call element 28 aligned_layer children LayerBox
+  arg align enum:Alignment req
+  omit width (Percent|Float64|Nil) opt a union of values ((Percent | Float64 | Nil))
+  omit height (Percent|Float64|Nil) opt a union of values ((Percent | Float64 | Nil))
+  arg margin f64 opt 0.0
+  arg z_index i32 opt 0
+  arg background_color struct:Color opt Color.new(0, 0, 0, 0)
+  arg id opt:str opt nil
+call element 29 popup children Popup
+  arg x f64 req
+  arg y f64 req
+  arg width opt:f64 opt nil
+  arg height opt:f64 opt nil
+  arg padding f64 opt 10.0
+  arg background_color opt:struct:Color opt nil
+  arg border_color opt:struct:Color opt nil
+  arg z_index i32 opt 1000
+  arg id opt:str opt nil
+call element 30 menubar children MenuBar
+  arg id opt:str opt nil
+call element 31 menu children Menu
+  arg label str req
+  arg id opt:str opt nil
+call element 32 menu_item cb() MenuItem
+  arg label str req
+  arg shortcut opt:str opt nil
+  arg checked opt:bool opt nil
+  arg checkable bool opt false
+  arg check_state opt:enum:CheckState opt nil
+  arg tristate bool opt false
+  arg id opt:str opt nil
+call element 33 menu_item none MenuItem
+  arg label str req
+  arg shortcut opt:str opt nil
+  arg checked opt:bool opt nil
+  arg checkable bool opt false
+  arg check_state opt:enum:CheckState opt nil
+  arg tristate bool opt false
+  arg id opt:str opt nil
+call element 34 separator none Separator
+  arg id opt:str opt nil
+call element 35 draggable children DraggableBox
+  arg data opt:drag req
+  arg id opt:str opt nil
+call element 36 drop_zone children DropZoneBox
+  arg accept_types arr:str req
+  arg on_drop opt:cb(drag,struct:Vec2) opt nil
+  arg background_color opt:struct:Color~ThemeColorRef opt Theme.ref(&.dropzone_background)
+  arg hover_color opt:struct:Color~ThemeColorRef opt nil
+  arg id opt:str opt nil
+skip element 37 widget none Widget w: a Widget instance: the foreign side holds none
+  omit w Widget req a Widget instance: the foreign side holds none
+call element 38 tabs children Tabs
+  arg id opt:str opt nil
+  arg active i32 opt 0
+call element 39 tab children TabPage
+  arg text str req
+  arg id opt:str opt nil
+  arg spacing f64 opt 5.0
+  arg padding f64 opt 5.0
+call element 40 tree_node children TreeNode
+  arg header str req
+  arg expanded bool opt false
+  arg id opt:str opt nil
+  arg font_scale i32 opt 0
+  arg text_color opt:struct:Color opt nil
+  arg indicator_color opt:struct:Color opt nil
+call element 41 split children SplitView
+  arg direction enum:SplitDirection opt SplitDirection::Horizontal
+  arg ratios opt:arr:f64 opt nil
+  arg min_size f64 opt 40.0
+  arg id opt:str opt nil
+skip element 42 folder_grid none VirtualMatrix browser: FolderBrowser has no wire kind
+  omit browser FolderBrowser req FolderBrowser has no wire kind
+  arg id str req
+  arg focus bool opt true
+skip element 43 dir_picker none WindowPanel picker: DirPicker has no wire kind
+  omit picker DirPicker req DirPicker has no wire kind
+  arg x f64 opt 100.0
+  arg y f64 opt 80.0
+  arg width f64 opt 600.0
+  arg height f64 opt 450.0
+skip element 44 file_dialog none WindowPanel dialog: FileDialog has no wire kind
+  omit dialog FileDialog req FileDialog has no wire kind
+  arg x f64 opt 100.0
+  arg y f64 opt 80.0
+  arg width f64 opt 700.0
+  arg height f64 opt 500.0
+call element 45 custom cb() ForeignWidget
+  arg widget foreign req
+  arg id opt:str opt nil
+call element 46 custom none ForeignWidget
+  arg widget foreign req
+  arg id opt:str opt nil
+call element 47 virtual_matrix none VirtualMatrix
+  arg adapter grid req
+  arg id opt:str opt nil
+  arg cursor_highlight_delta opt:i32 opt nil
+  arg content_background_color opt:struct:Color opt nil
+call element 48 on_closed cb() nil
+call element 49 unplaced ret:el Widget
+call element 50 on_hover_change cb() nil
+call compose 51 vstack children ComposedVStack
+  arg named str req
+  arg id opt:str opt nil
+  arg spacing f64 opt 10.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call compose 52 hstack children ComposedHStack
+  arg named str req
+  arg id opt:str opt nil
+  arg spacing f64 opt 10.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call compose 53 flow children ComposedFlowLayout
+  arg named str req
+  arg id opt:str opt nil
+  arg hspacing f64 opt 8.0
+  arg vspacing f64 opt 4.0
+  arg padding f64 opt 0.0
+  arg background_color opt:struct:Color opt nil
+call compose 54 tabs children ComposedTabs
+  arg named str req
+  arg id opt:str opt nil
+  arg active i32 opt 0
+call compose 55 decorated children ForeignDecorated
+  arg named str req
+  arg decoration decoration req
+  arg id opt:str opt nil
+  arg spacing f64 opt 0.0
+  arg padding f64 opt 0.0
+skip compose scroll_view is 7 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose combo_box is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose combo_box is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose expanded attaches by `current_container.add_child(exp)`, not `attach(exp)`
+skip compose flexible is 1 expression, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose fitted attaches by `current_container.add_child(fit)`, not `attach(fit)`
+skip compose recursive_grid is 7 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose window is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose button passes a positional argument to Button.new
+skip compose checkbox is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose checkbox is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose text_input passes a block to TextInput.new
+skip compose window_panel is 7 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose layer is 13 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose aligned_layer is 8 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose popup is 6 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose menubar attaches by `current_container.add_child(bar)`, not `attach(bar)`
+skip compose menu passes a positional argument to Menu.new
+skip compose menu_item is 3 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose draggable passes a positional argument to DraggableBox.new
+skip compose drop_zone passes a positional argument to DropZoneBox.new
+skip compose tab is 7 expressions, not the 4 of `x = X.new(..); attach(x); with_container(x, &block); x`
+skip compose tree_node passes a positional argument to TreeNode.new
+skip compose split passes a positional argument to SplitView.new
+skip paint 0 primitives children Array(DrawPrimitive) answers Array(DrawPrimitive): a query of the painting widget
+call paint 1 fill_rect none nil
+  arg bounds struct:Rect req
+  arg color struct:Color req
+call paint 2 fill_background none nil
+  arg bounds struct:Rect req
+  arg color struct:Color req
+call paint 3 draw_text none nil
+  arg text str req
+  arg position struct:Vec2 req
+  arg color struct:Color req
+  arg font_scale i32 opt 0
+skip paint 4 vcentered_text_y none Float64 answers Float64: a query of the painting widget
+  arg band_height f64 req
+  arg font_scale i32 opt 0
+  arg band_top f64 opt 0.0
+skip paint 5 vcentered_block_y none Float64 answers Float64: a query of the painting widget
+  arg band_height f64 req
+  arg line_count i32 req
+  arg font_scale i32 opt 0
+  arg band_top f64 opt 0.0
+skip paint 6 remembered_ink none Tuple(Float64|Nil,Float64|Nil,Bool,Float64,Float64|Nil) answers Tuple(Float64|Nil,Float64|Nil,Bool,Float64,Float64|Nil): a query of the painting widget
+skip paint 7 ink_moves_under? none (Bool|Nil) region: no type restriction
+  omit region - req no type restriction
+skip paint 8 held_in_region none Float64 answers Float64: a query of the painting widget
+  arg natural f64 req
+  arg region_pos f64 req
+  arg region_size f64 req
+  arg content f64 req
+  arg band_lo f64 req
+  arg band_hi f64 req
+  arg hold f64 req
+  arg line f64 opt 0.0
+  arg pinned bool opt false
+skip paint 9 clipped_block_bands none Tuple(Rect|Nil,Rect|Nil) answers Tuple(Rect|Nil,Rect|Nil): a query of the painting widget
+  arg box struct:Rect req
+  arg content_above bool req
+  arg content_below bool req
+call paint 10 draw_line none nil
+  arg from struct:Vec2 req
+  arg to struct:Vec2 req
+  arg color struct:Color req
+  arg width f64 opt 1.0
+call paint 11 draw_circle none nil
+  arg center struct:Vec2 req
+  arg radius f64 req
+  arg color struct:Color req
+  arg fill bool opt true
+call paint 12 fill_triangle none nil
+  arg p1 struct:Vec2 req
+  arg p2 struct:Vec2 req
+  arg p3 struct:Vec2 req
+  arg color struct:Color req
+call paint 13 draw_rect none nil
+  arg bounds struct:Rect req
+  arg color struct:Color req
+  arg width f64 opt 1.0
+call paint 14 draw_check_glyph none nil
+  arg state enum:CheckState req
+  arg rect struct:Rect req
+  arg box_color struct:Color req
+  arg check_color struct:Color req
+  arg line_thickness f64 opt 2.0
+  arg junction_radius f64 opt 1.0
+skip paint 15 clipped_text_bands none Tuple(Rect|Nil,Rect|Nil) answers Tuple(Rect|Nil,Rect|Nil): a query of the painting widget
+  arg text_row struct:Rect req
+  arg offset f64 req
+  arg text_width f64 req
+  arg band_box struct:Rect opt text_row
+skip paint 16 mark_clipped_text none nil bands: Enumerable(Rect | Nil) has no wire kind
+  omit bands Enumerable(Rect|Nil) req Enumerable(Rect | Nil) has no wire kind
+  arg on struct:Color req
+call paint 17 clipped children nil
+  arg rect struct:Rect req
+  arg within struct:Rect req
+call query 0 measure_text none struct:Size
+  arg text str req
+  arg font_scale i32 req
+call query 1 local_time none str
+  arg format str req
+call query 2 Theme.current none struct:ThemeData
+call query 3 Theme.set none nil
+  arg name enum:ThemeName req
+call command 4 quit none nil
+call command 5 after cb() nil
+  arg delay span req
+call command 6 every cb() timer
+  arg interval span req
+call method 7 Color.to_hex none str
+  arg self struct:Color req
+call method 8 Color.with_alpha none struct:Color
+  arg self struct:Color req
+  arg alpha u8 req
+call method 9 Color.dimmed none struct:Color
+  arg self struct:Color req
+skip method 10 Color.== none bool not a method name (an operator or a setter)
+  arg self struct:Color req
+  arg other struct:Color req
+skip method 11 Color.to_s none - io: IO has no wire kind
+  arg self struct:Color req
+  omit io IO req IO has no wire kind
+skip method 12 Color.inspect none - io: IO has no wire kind
+  arg self struct:Color req
+  omit io IO req IO has no wire kind
+skip method 13 Color.* none struct:Color not a method name (an operator or a setter)
+  arg self struct:Color req
+  arg scalar f64 req
+skip method 14 Color.to_hsv none ! returns NamedTuple(h: Float64, s: Float64, v: Float64, a: UInt8), which has no wire kind
+  arg self struct:Color req
+call method 15 Color.scale_brightness none struct:Color
+  arg self struct:Color req
+  arg factor f64 req
+call method 16 Color.scale_saturation none struct:Color
+  arg self struct:Color req
+  arg factor f64 req
+call method 17 Color.darken none struct:Color
+  arg self struct:Color req
+  arg amount f64 opt 0.1
+call method 18 Color.highlight none struct:Color
+  arg self struct:Color req
+  arg amount f64 opt 0.15
+call method 19 Color.relative_luminance none f64
+  arg self struct:Color req
+call method 20 Color.contrast_ratio none f64
+  arg self struct:Color req
+  arg other struct:Color req
+call method 21 Color.contrasting_neutral none struct:Color
+  arg self struct:Color req
+  arg min_ratio f64 opt 4.5
+call method 22 Color.add_brightness none struct:Color
+  arg self struct:Color req
+  arg amount f64 req
+call method 23 Color.from_hex none struct:Color
+  arg hex str req
+call method 24 Color.from_hsv none struct:Color
+  arg h f64 req
+  arg s f64 req
+  arg v f64 req
+  arg a u8 opt 255
+skip method 25 Color.from_hsv none struct:Color hsv: NamedTuple(h: Float64, s: Float64, v: Float64, a: UInt8) has no wire kind
+  omit hsv NamedTuple(h:Float64,s:Float64,v:Float64,a:UInt8) req NamedTuple(h: Float64, s: Float64, v: Float64, a: UInt8) has no wire kind
+call method 26 Rect.position none struct:Vec2
+  arg self struct:Rect req
+skip method 27 Rect.position= none - not a method name (an operator or a setter)
+  arg self struct:Rect req
+  arg position struct:Vec2 req
+call method 28 Rect.size none struct:Size
+  arg self struct:Rect req
+skip method 29 Rect.size= none - not a method name (an operator or a setter)
+  arg self struct:Rect req
+  arg size struct:Size req
+call method 30 Rect.left none f64
+  arg self struct:Rect req
+call method 31 Rect.top none f64
+  arg self struct:Rect req
+call method 32 Rect.right none f64
+  arg self struct:Rect req
+call method 33 Rect.bottom none f64
+  arg self struct:Rect req
+call method 34 Rect.center none struct:Vec2
+  arg self struct:Rect req
+call method 35 Rect.contains_point none bool
+  arg self struct:Rect req
+  arg point struct:Vec2 req
+call method 36 Rect.intersects none bool
+  arg self struct:Rect req
+  arg other struct:Rect req
+call method 37 Rect.intersection none opt:struct:Rect
+  arg self struct:Rect req
+  arg other struct:Rect req
+call method 38 Rect.union none struct:Rect
+  arg self struct:Rect req
+  arg other struct:Rect req
+call method 39 Rect.contains? none bool
+  arg self struct:Rect req
+  arg other struct:Rect req
+skip method 40 Rect.== none bool not a method name (an operator or a setter)
+  arg self struct:Rect req
+  arg other struct:Rect req
+call method 41 Rect.paintable? none bool
+  arg self struct:Rect req
+skip method 42 Rect.to_s none - io: IO has no wire kind
+  arg self struct:Rect req
+  omit io IO req IO has no wire kind
+skip method 43 Vec2.+ none struct:Vec2 not a method name (an operator or a setter)
+  arg self struct:Vec2 req
+  arg other struct:Vec2 req
+skip method 44 Vec2.- none struct:Vec2 not a method name (an operator or a setter)
+  arg self struct:Vec2 req
+  arg other struct:Vec2 req
+skip method 45 Vec2.* none struct:Vec2 not a method name (an operator or a setter)
+  arg self struct:Vec2 req
+  arg scalar f64 req
+skip method 46 Vec2./ none struct:Vec2 not a method name (an operator or a setter)
+  arg self struct:Vec2 req
+  arg scalar f64 req
+skip method 47 Vec2.== none bool not a method name (an operator or a setter)
+  arg self struct:Vec2 req
+  arg other struct:Vec2 req
+call method 48 Vec2.distance_to none f64
+  arg self struct:Vec2 req
+  arg other struct:Vec2 req
+skip method 49 Vec2.to_s none - io: IO has no wire kind
+  arg self struct:Vec2 req
+  omit io IO req IO has no wire kind
+skip method 50 Size.== none bool not a method name (an operator or a setter)
+  arg self struct:Size req
+  arg other struct:Size req
+call method 51 Size.area none f64
+  arg self struct:Size req
+call method 52 Size.aspect_ratio none f64
+  arg self struct:Size req
+call method 53 Size.is_empty? none bool
+  arg self struct:Size req
+call method 54 Size.paintable? none bool
+  arg self struct:Size req
+call method 55 Size.empty_extent? none bool
+  arg self struct:Size req
+call method 56 Size.contains none bool
+  arg self struct:Size req
+  arg other struct:Size req
+skip method 57 Size.to_s none - io: IO has no wire kind
+  arg self struct:Size req
+  omit io IO req IO has no wire kind
+skip method 58 ThemeData.[] none struct:Color not a method name (an operator or a setter)
+  arg self struct:ThemeData req
+  arg key str req
+skip method 59 ThemeData.[]? none opt:struct:Color not a method name (an operator or a setter)
+  arg self struct:ThemeData req
+  arg key str req
+skip method 60 ThemeData.merge_colors! none nil self: ThemeData crosses toward the foreign side only (its constructor's all_colors has no getter)
+  arg self struct:ThemeData req
+  omit colors Hash(String,Color) req Hash(String, Color) has no wire kind
+call method 61 ThemeData.from_json_string none struct:ThemeData
+  arg json_str str req
+call method 62 Timer.cancel none nil
+  arg self timer req
+call method 63 BoxConstraints.is_tight? none bool
+  arg self struct:BoxConstraints req
+call method 64 BoxConstraints.is_bounded? none bool
+  arg self struct:BoxConstraints req
+call method 65 BoxConstraints.has_bounded_width? none bool
+  arg self struct:BoxConstraints req
+call method 66 BoxConstraints.has_bounded_height? none bool
+  arg self struct:BoxConstraints req
+skip method 67 BoxConstraints.constrain none ! width: Fixed has no wire kind (no public initialize of fields that are its getters)
+  arg self struct:BoxConstraints req
+  omit width Fixed req Fixed has no wire kind (no public initialize of fields that are its getters)
+  omit height Fixed req Fixed has no wire kind (no public initialize of fields that are its getters)
+call method 68 BoxConstraints.constrain none struct:Size
+  arg self struct:BoxConstraints req
+  arg size struct:Size req
+call method 69 BoxConstraints.constrain_width none f64
+  arg self struct:BoxConstraints req
+  arg width f64 req
+call method 70 BoxConstraints.constrain_height none f64
+  arg self struct:BoxConstraints req
+  arg height f64 req
+call method 71 BoxConstraints.enforce none struct:BoxConstraints
+  arg self struct:BoxConstraints req
+  arg constraints struct:BoxConstraints req
+call method 72 BoxConstraints.tighten none struct:BoxConstraints
+  arg self struct:BoxConstraints req
+  arg width opt:f64 opt nil
+  arg height opt:f64 opt nil
+call method 73 BoxConstraints.loosen none struct:BoxConstraints
+  arg self struct:BoxConstraints req
+skip method 74 BoxConstraints.== none bool not a method name (an operator or a setter)
+  arg self struct:BoxConstraints req
+  arg other struct:BoxConstraints req
+skip method 75 BoxConstraints.to_s none - io: IO has no wire kind
+  arg self struct:BoxConstraints req
+  omit io IO req IO has no wire kind
+skip method 76 BoxConstraints.input_fault none opt:str takes a splat
+  arg self struct:BoxConstraints req
+  omit scalars Tuple(String,Float64) req Tuple(String, Float64) has no wire kind
+skip method 77 BoxConstraints.deflate none struct:BoxConstraints inset: Fixed has no wire kind (no public initialize of fields that are its getters)
+  arg self struct:BoxConstraints req
+  omit inset Fixed req Fixed has no wire kind (no public initialize of fields that are its getters)
+call method 78 BoxConstraints.tight none struct:BoxConstraints
+  arg size struct:Size req
+call method 79 BoxConstraints.loose none struct:BoxConstraints
+  arg size struct:Size req
+call method 80 Percent.of none struct:Percent
+  arg pct f64 req
+class VStack Stack
+class Stack Widget
+  prop spacing f64 f64
+  prop padding f64 f64
+  prop background_color opt:struct:Color opt:struct:Color
+class Widget -
+  prop id opt:str opt:str
+  prop bounds struct:Rect struct:Rect
+  prop state enum:WidgetState enum:WidgetState
+  prop enabled bool bool
+  prop focus_highlighted bool bool
+  prop hover_text opt:str opt:str
+  prop proxy_focused bool bool
+  skip ink_region= InkRegion | ::Nil names no type outside its class
+  skip user_data= Hash(Symbol, String) has no value kind
+  skip render_layer= (CrymbleUI::Layer | Nil) has no value kind
+  skip on_right_click_handler= (Proc(CrymbleUI::Vec2, Nil) | Nil) has no value kind
+class HStack Stack
+class FlowLayout Widget
+  prop hspacing f64 f64
+  prop vspacing f64 f64
+  prop padding f64 f64
+  prop background_color opt:struct:Color opt:struct:Color
+class ScrollView Widget
+  prop direction enum:ScrollDirection enum:ScrollDirection
+  prop scroll_offset struct:Vec2 struct:Vec2
+  prop viewport_size struct:Size struct:Size
+  prop content_size struct:Size struct:Size
+  prop sticky_row_height f64 f64
+  prop sticky_col_width f64 f64
+  prop sticky_background_color opt:struct:Color struct:Color
+  prop max_height opt:f64 opt:f64
+  prop max_width opt:f64 opt:f64
+  prop keep_content_width bool bool
+  prop hands_wheel_on bool bool
+  skip dragging_axis= (Symbol | Nil) has no value kind
+class ComboBox Widget
+  prop selected_index i32 i32
+  prop text_background_color opt:struct:Color opt:struct:Color
+  prop text_background_colors opt:arr:struct:Color opt:arr:struct:Color
+  prop background_color opt:struct:Color opt:struct:Color
+  skip on_custom_requested= (Proc(String, Nil) | Nil) has no value kind
+  skip on_filter= (Proc(String, Nil) | Nil) has no value kind
+class MultiComboBox Widget
+  prop selected set:i32 set:i32
+  prop text_background_colors opt:arr:struct:Color opt:arr:struct:Color
+  prop background_color opt:struct:Color opt:struct:Color
+  skip on_filter= (Proc(String, Nil) | Nil) has no value kind
+class Expanded Widget
+class Fitted Widget
+  prop scale f64 f64
+class RecursiveGrid Widget
+  prop spacing f64 f64
+  prop border_color opt:struct:Color opt:struct:Color
+  prop cell_background_color opt:struct:Color opt:struct:Color
+  skip parent_sizes= (Tuple(Array(Float64), Array(Float64)) | Nil) has no value kind
+class Window Widget
+  prop title str str
+  prop width i32 i32
+  prop height i32 i32
+class Text Widget
+  prop font_scale i32 i32
+  prop text str str
+  prop color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color opt:struct:Color
+  prop padding f64 f64
+class Button Widget
+  prop font_scale i32 i32
+  prop text str str
+  prop shortcut opt:str opt:str
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop text_align enum:TextAlign enum:TextAlign
+  prop padding f64 f64
+  prop hovered bool bool
+  prop focus_on_click bool bool
+  skip on_click_callback= (Proc(Nil) | Nil) has no value kind
+class StatusBar Widget
+  prop text str str
+  prop font_scale i32 i32
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop height f64 f64
+  prop padding f64 f64
+class Image Widget
+  prop source struct:ImageSource struct:ImageSource
+  prop tint struct:Color struct:Color
+class Checkbox Widget
+  prop font_scale i32 i32
+  prop text str str
+  prop checked bool bool
+  prop check_state enum:CheckState enum:CheckState
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop box_scale i32 i32
+  prop box_color opt:struct:Color~ThemeColorRef struct:Color
+  prop check_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color opt:struct:Color
+  prop spacing f64 f64
+  prop focus_on_click bool bool
+class TextInput Widget
+  prop font_scale i32 i32
+  prop value str str
+  prop prefix str str
+  prop placeholder str str
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop focused_border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop placeholder_color opt:struct:Color~ThemeColorRef struct:Color
+  prop padding f64 f64
+  prop cursor_pos i32 i32
+  prop scroll_offset struct:Vec2 struct:Vec2
+  prop cursor_visible bool bool
+  prop edit_mode enum:TextInputMode enum:TextInputMode
+  prop toggle_on_space bool bool
+  skip on_key= (Proc(LibCSFML::KeyCode, Bool, Bool) | Nil) has no value kind
+  skip paste_transform= (Proc(String, (String | Nil)) | Nil) has no value kind
+  skip on_event= (Proc(String, CrymbleUI::TextInputEvent, Nil) | Nil) has no value kind
+class CPUMonitor Widget
+  prop font_scale i32 i32
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color struct:Color struct:Color
+class WindowPanel Widget
+  prop title str str
+  prop x f64 f64
+  prop y f64 f64
+  prop width f64 f64
+  prop height f64 f64
+  prop user_moved_x bool bool
+  prop z_index i32 i32
+  prop closeable bool bool
+  prop closed bool bool
+  prop home_focus_id opt:str opt:str
+  prop last_focus_id opt:str opt:str
+  prop seen_open bool bool
+  prop maximized bool bool
+  prop draggable bool bool
+  prop resizable bool bool
+  prop title_bar_color opt:struct:Color~ThemeColorRef struct:Color
+  prop title_text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop title_font_scale i32 i32
+  skip title_bar_leading= (CrymbleUI::Widget | Nil) has no value kind
+class LayerBox Widget
+  prop x f64 f64
+  prop y f64 f64
+  prop width opt:f64 opt:f64
+  prop height opt:f64 opt:f64
+  prop z_index i32 i32
+  prop background_color struct:Color struct:Color
+  prop alignment enum:Alignment enum:Alignment
+  prop margin f64 f64
+  skip width_spec= (CrymbleUI::Percent | Float64 | Nil) has no value kind
+  skip height_spec= (CrymbleUI::Percent | Float64 | Nil) has no value kind
+class Popup Widget
+  prop width opt:f64 opt:f64
+  prop height opt:f64 opt:f64
+  prop target opt:struct:Vec2 opt:struct:Vec2
+  prop target_x f64 f64
+  prop target_y f64 f64
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+  prop padding f64 f64
+  prop z_index i32 i32
+  skip anchor= (CrymbleUI::Widget | Nil) has no value kind
+  skip on_click_outside_callback= (Proc(Nil) | Nil) has no value kind
+class MenuBar Widget
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop border_color opt:struct:Color~ThemeColorRef struct:Color
+class Menu Widget
+  prop font_scale i32 i32
+  prop label_text str str
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop background_color opt:struct:Color~ThemeColorRef struct:Color
+  prop hover_color opt:struct:Color~ThemeColorRef struct:Color
+  prop padding f64 f64
+  prop hovered bool bool
+class MenuItem Widget
+  prop font_scale i32 i32
+  prop label_text str str
+  prop shortcut opt:str opt:str
+  prop checked bool bool
+  prop check_state enum:CheckState enum:CheckState
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop shortcut_color opt:struct:Color~ThemeColorRef struct:Color
+  prop hover_color opt:struct:Color~ThemeColorRef struct:Color
+  prop padding f64 f64
+  prop hovered bool bool
+  prop max_label_width f64 f64
+  skip on_click_action= Proc(Nil) has no value kind
+class Separator Widget
+  prop color opt:struct:Color~ThemeColorRef struct:Color
+class DraggableBox Widget
+class DropZoneBox Widget
+  prop hover_color opt:struct:Color~ThemeColorRef struct:Color
+class Tabs Widget
+  prop active i32 i32
+class TabPage VStack
+class TreeNode Widget
+  prop expanded bool bool
+  prop text_color opt:struct:Color~ThemeColorRef struct:Color
+  prop indicator_color opt:struct:Color~ThemeColorRef struct:Color
+  skip on_toggle_callback= (Proc(Nil) | Nil) has no value kind
+class SplitView Widget
+  prop ratios arr:f64 arr:f64
+class VirtualMatrix Widget
+  prop drag_owner_key opt:str opt:str
+  prop interactive_resize bool bool
+  prop show_rulers bool bool
+  prop scroll_offset struct:Vec2 struct:Vec2
+  prop resize_index i32 i32
+  prop resize_start_mouse f64 f64
+  prop resize_start_size f64 f64
+  prop double_click_interval span span
+  prop cursor_highlight_delta opt:i32 i32
+  prop content_background_color opt:struct:Color struct:Color
+  prop auto_size bool bool
+  prop shrink_to_content bool bool
+  prop max_height opt:f64 opt:f64
+  skip cursor_overlay_widget= CursorOverlayWidget | ::Nil names no type outside its class
+  skip drag_overlay_widget= DragOverlayWidget | ::Nil names no type outside its class
+  skip resize_axis= ResizeAxis names no type outside its class
+  skip proxy_edit= ProxyEdit | ::Nil names no type outside its class
+  skip drag_source_cell= (Tuple(Int32, Int32) | Nil) has no value kind
+  skip on_cell_drop_handler= (Proc(Nil) | Nil) has no value kind
+  skip cross_drop_handler= (Proc(CrymbleUI::CellDragData, Int32, Int32, Nil) | Nil) has no value kind
+  skip on_cell_activate= (Proc(Tuple(Int32, Int32), Bool) | Nil) has no value kind
+  skip content_layer= (CrymbleUI::Layer | Nil) has no value kind
+  skip cursor_overlay_layer= (CrymbleUI::Layer | Nil) has no value kind
+  skip drag_overlay_layer= (CrymbleUI::Layer | Nil) has no value kind
+  skip cursor_rc= Tuple(Int32, Int32) has no value kind
+class ForeignWidget Widget
+class ComposedVStack VStack
+class ComposedHStack HStack
+class ComposedFlowLayout FlowLayout
+class ComposedTabs Tabs
+class ForeignDecorated DecoratedContainer
+class DecoratedContainer Widget
+  prop spacing f64 f64
+  prop padding f64 f64
+grid structure row_count i32 req
+grid structure col_count i32 req
+grid structure get_scrollorder (arr:i32,arr:i32) opt
+grid cell cell_paint el row:i32 col:i32
+grid answer start_frame nil
+grid answer cell_read str row:i32 col:i32
+skip grid custom_row_heights a property: the matrix's state
+skip grid custom_col_widths a property: the matrix's state
+grid structure get_sizes (arr:f64,arr:f64) opt
+grid answer cell_natural_size (f64,f64,i32) row:i32 col:i32
+grid write cell_assign (i32,i32) row:i32 col:i32 value:str
+grid answer cell_has_content? bool row:i32 col:i32
+grid span cell_get_bounding_box ((i32,i32),(i32,i32)) row:i32 col:i32
+grid span cell_get_drag_bounding_box ((i32,i32),(i32,i32)) row:i32 col:i32
+grid answer cell_get_header_info opt:(bool,i32) row:i32 col:i32
+grid answer cell_get_name str row:i32 col:i32
+grid answer cell_highlight_alpha u8 row:i32 col:i32
+grid answer has_active_highlights? bool
+grid write cell_move (i32,i32) from_row:i32 from_col:i32 to_row:i32 to_col:i32
+skip grid _bind_invalidation crymbleui's own (`_`)
+grid announce invalidate_cell! nil row:i32 col:i32
+grid announce invalidate_all! nil
+const MatrixAdapter DEFAULT_ROW_HEIGHT f64 1.0
+const MatrixAdapter DEFAULT_COLUMN_WIDTH f64 5.0

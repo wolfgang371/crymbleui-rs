@@ -1,0 +1,24 @@
+# Tutorial 16: Keyboard Focus: two text inputs, a checkbox and three buttons that print which was pressed
+original lib/crymble-ui/tutorials/tutorial-16.cr
+# the window as it opens: both inputs empty, the checkbox unchecked
+snap
+# typing into the first input, then the second
+type text_input#1 Ann
+snap
+type text_input#2 Bob
+snap
+# Tab moves the focus on
+press Tab
+snap
+# the checkbox on, then off again
+click checkbox
+snap
+click checkbox
+snap
+# each button once: A pressed, B pressed, C pressed
+click "Button A"
+snap
+click "Button B"
+snap
+click "Button C"
+snap

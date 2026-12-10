@@ -1,0 +1,12 @@
+# Tutorial 15: StatusBar: three buttons that update a status bar at the window's bottom
+original lib/crymble-ui/tutorials/tutorial-15.cr
+# the window as it opens: Clicks: 0 | Last: Ready
+snap
+# Action A, then Action B: Clicks: 1 | Last: Action A, then Clicks: 2 | Last: Action B
+click "Action A"
+snap
+click "Action B"
+snap
+# Reset: Clicks: 0 | Last: Reset
+click Reset
+snap

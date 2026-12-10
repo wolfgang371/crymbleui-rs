@@ -1,0 +1,3 @@
+# Contract warnings crymbleui may log while a port's original plays under `make golden` (a line `[..._CONTRACT] ..`),
+# each with its reason: `<port>|<a fragment of the warning>|<why the original may break that contract>`. Any other
+# fails the port's goldens (tools/golden_warnings.sh): an original that breaks crymbleui's contract is no golden.

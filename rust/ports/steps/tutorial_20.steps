@@ -1,0 +1,9 @@
+# Tutorial 20: Layers and Alignment: a click counter under four floating labels in the corners and at the bottom
+original lib/crymble-ui/tutorials/tutorial-20.cr
+# the window as it opens: Click me! (0)
+snap
+# two clicks on the button below the layers: Click me! (1), then Click me! (2)
+click "Click me! (0)"
+snap
+click "Click me! (1)"
+snap

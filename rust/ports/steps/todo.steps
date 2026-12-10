@@ -1,0 +1,26 @@
+# The todo app against its Crystal twin (the twin does not run itself: its class is named)
+original spec/twins/todo.cr Twins::Todo
+snap
+click inc
+click inc
+snap
+type name Ann
+snap
+press Enter
+snap
+click show_done
+snap
+click del_b
+snap
+wheel list -10
+snap
+click del_f
+snap
+wheel list 10
+snap
+click del_a
+snap
+advance 0.6
+snap
+click show_done
+snap

@@ -1,0 +1,41 @@
+# Stress Panel Demo: the same 400-button grid in a floored panel (gf) and a scroll view panel (gs); a click selects a cell, a repeating clock flashes it orange without a rebuild
+original lib/crymble-ui/examples/stress_panel_demo.cr
+# the window as it opens: two grids of blue cells, Clicks: 0 | Last: none, no timer yet
+snap
+# first click (starts the clock): cell 3,4 of the left grid is orange at once, Clicks: 1 | Last: 3,4
+click gf::3,4
+snap
+# three ticks of 0.4 s: the cell goes blue (one repaint, no rebuild), orange, blue
+advance 0.4
+snap
+advance 0.4
+snap
+advance 0.4
+snap
+# a second click in the OTHER grid while the clock runs (a rebuild with the timer alive): both selected cells lit, Clicks: 2 | Last: 2,5
+click gs::2,5
+snap
+# two ticks: both cells flash together, off then on
+advance 0.4
+snap
+advance 0.4
+snap
+# a new cell in the left grid replaces its selection: 7,9 lit, 3,4 blue for good, Clicks: 3 | Last: 7,9
+click gf::7,9
+snap
+# a tick, a click on the cell already selected (its phase starts lit again), more ticks
+advance 0.4
+snap
+click gf::7,9
+snap
+advance 0.4
+snap
+# a long advance in one pass (one tick, the timer skips the ticks it fell behind by)
+advance 1.2
+snap
+# a click right after a tick, on a cell of the other grid that is not on the diagonal
+advance 0.4
+click gs::5,2
+snap
+advance 0.4
+snap

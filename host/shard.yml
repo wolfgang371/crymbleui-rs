@@ -1,0 +1,22 @@
+name: crymbleui-host
+version: 0.1.0
+
+authors:
+  - wolfgang371 <wolfgang371@bomel.de>
+
+description: |
+  The Crystal side of crymbleui for Rust: crymbleui's vocabulary derived from its builder signatures, the wire,
+  and the replay of a foreign build into crymbleui's builders. An application shard, never a dependency.
+
+crystal: ">= 1.20.0"
+
+license: MIT
+repository: https://github.com/wolfgang371/crymbleui-rs
+
+# crymbleui by a version that resolves against its public tags, never a `branch:` or `path:`; no shard.lock is
+# kept. Development against a crymbleui checkout: a git-ignored shard.override.yml with `path:`.
+# The SFML libraries: `source lib/crymble-ui/setup.sh` before building or running a spec.
+dependencies:
+  crymble-ui:
+    github: wolfgang371/crymbleui
+    version: "~> 1.12.0"

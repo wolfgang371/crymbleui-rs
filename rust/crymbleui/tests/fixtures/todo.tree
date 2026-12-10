@@ -1,0 +1,23 @@
+window#14 "Todo" 420 400
+  vstack#0 id="main" spacing=6.0
+    text#15 "Count: 0" id="count"
+    hstack#1
+      button#16 "Inc" id="inc" &block=@0
+      checkbox#20 "Show done" false id="show_done" &block=@1
+    text_input#23 value="" id="name" placeholder="Name" &block=@2
+    text#15 "Hello, nobody" id="hello"
+    scroll_view#3 id="list" max_height=90.0
+      vstack#0 spacing=2.0
+        hstack#1 id="row_a"
+          text#15 "Item A"
+          button#16 "x" id="del_a" &block=@3
+        hstack#1 id="row_c"
+          text#15 "Item C"
+          button#16 "x" id="del_c" &block=@4
+        hstack#1 id="row_d"
+          text#15 "Item D"
+          button#16 "x" id="del_d" &block=@5
+        hstack#1 id="row_f"
+          text#15 "Item F"
+          button#16 "x" id="del_f" &block=@6
+    custom#45 custom 0 named "Gauge" [000000000000d03f3080ffff000000000000f03f] id="g" &block=@7

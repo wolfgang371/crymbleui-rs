@@ -1,0 +1,13 @@
+# Tutorial 07: TextInput: two text inputs, one tracking each change, one submitting on Enter
+original lib/crymble-ui/tutorials/tutorial-07.cr
+# the window as it opens: both inputs empty
+snap
+# typing into the first: each change sets the name: Value: Ann
+type text_input#1 Ann
+snap
+# typing into the second: no change sets state, so nothing rebuilds and the input keeps what was typed
+type text_input#2 Bob
+snap
+# Enter submits it: Submitted: Bob
+press Enter
+snap

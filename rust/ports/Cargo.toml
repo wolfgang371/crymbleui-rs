@@ -1,0 +1,21 @@
+[package]
+name = "ports"
+version.workspace = true
+description = "Dev-only: crymbleui apps ported to Rust, compiled as a dependent compiles them"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# one child process per port (its stdout is compared): the sweep is its own `main`
+[[test]]
+name = "sweep"
+harness = false
+
+[dependencies]
+crymbleui = { path = "../crymbleui" }
+
+# every target (the library, the binaries, the tests, the example): an application needs no `unsafe`
+[lints.rust]
+unsafe_code = "forbid"

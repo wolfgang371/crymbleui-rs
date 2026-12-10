@@ -1,0 +1,18 @@
+[package]
+name = "crymbleui"
+version.workspace = true
+description = "crymbleui from Rust: a typed builder generated from crymbleui's vocabulary"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+readme = "../../README.md"
+keywords = ["gui", "ui", "widgets", "crystal", "retained-mode"]
+categories = ["gui"]
+# the static library crymbleui is linked in once: two versions of this crate in one program would be two Crystal
+# runtimes
+links = "crymbleui"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

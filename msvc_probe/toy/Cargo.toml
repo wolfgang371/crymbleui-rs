@@ -1,0 +1,10 @@
+# The toy's Rust side: a `main` that links the Crystal object of ../toy.cr statically and calls it. Its own workspace
+# (not a member of rust/), no dependencies. TOY_LIB_DIR names the directory holding the object's library and
+# toy.link (../run_linux.sh and the Windows workflow write both).
+[package]
+name = "toy"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]

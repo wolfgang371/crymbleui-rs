@@ -1,0 +1,27 @@
+# The prices table against its Crystal twin: a row's wheel, a page's, a data change of every cell, a row-count change
+original spec/twins/matrix.cr Twins::Prices
+snap
+wheel prices -1
+snap
+wheel prices -27
+snap
+click bump
+snap
+click grow
+snap
+wheel prices 28
+snap
+# the cursor, keyboard navigation, a selection by Shift, a page by key
+click prices
+press Down
+press Down
+press Right
+snap
+press Shift+Down
+press Shift+Right
+snap
+press PageDown
+snap
+# a rebuild keeps cursor, selection and scroll
+click bump
+snap

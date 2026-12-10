@@ -1,0 +1,5 @@
+# Tutorial 24: Image Widget: one logo, embedded, seven times - tinted red, blue, half transparent, green, orange; two sizes
+original lib/crymble-ui/tutorials/tutorial-24.cr
+# the window as it opens (an app without actions: the one snap; the headless renderer lays the images out and draws
+# none of their pixels, so a tint or the bytes are not seen here: rust/crymbleui/tests/images.rs reads them back)
+snap

@@ -1,5 +1,5 @@
 name: crymbleui-host
-version: 0.1.0
+version: 0.1.1
 
 authors:
   - wolfgang371 <wolfgang371@bomel.de>
@@ -19,4 +19,4 @@ repository: https://github.com/wolfgang371/crymbleui-rs
 dependencies:
   crymble-ui:
     github: wolfgang371/crymbleui
-    version: "~> 1.12.0"
+    version: "1.12.1"

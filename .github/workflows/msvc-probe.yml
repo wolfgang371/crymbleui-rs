@@ -268,10 +268,21 @@ jobs:
 
       - name: dumpbin /dependents of the test binaries
         if: always()
+        # a record for the reader of the log, never a verdict: the tests above are the job's result
+        continue-on-error: true
         run: |
-          for f in rust/target/debug/deps/crymbleui-*.exe rust/target/debug/deps/headless-*.exe; do
-            [ -e "$f" ] && dumpbin /nologo /dependents "$f"
-          done 2>&1 | tee host/bin/debug-msvc/dependents.txt
+          # The test binaries are wherever this cargo puts them (its line "Running ... (<path>.exe)" names the place;
+          # it moved out of target/debug/deps): found by name. None found is said, not a failure of the step.
+          mkdir -p host/bin/debug-msvc
+          find rust/target/debug -type f \( -name 'crymbleui-*.exe' -o -name 'headless-*.exe' \) > exes.txt || true
+          if [ ! -s exes.txt ]; then
+            echo "no test binary found under rust/target/debug" | tee host/bin/debug-msvc/dependents.txt
+          else
+            while IFS= read -r f; do
+              echo "== $f"
+              dumpbin /nologo /dependents "$f" || echo "dumpbin failed for $f"
+            done < exes.txt 2>&1 | tee host/bin/debug-msvc/dependents.txt
+          fi
 
       - name: Upload what the log cannot hold well
         if: always()

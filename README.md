@@ -20,8 +20,8 @@ state. There is no markup language and no macro DSL: the UI is Rust, checked by 
   (`chmod +x`, then run it; it needs libfuse2, or `--appimage-extract-and-run`). The release also builds it for
   Windows, as one self-contained executable that starts without a console window:
   [crymbleui-rs-showcase-windows-x86_64.exe](https://github.com/wolfgang371/crymbleui-rs/releases/latest/download/crymbleui-rs-showcase-windows-x86_64.exe)
-  (new: built by the release, not yet supported - see [Limits](#limits); it is attached after the release is
-  published, and missing when that build fails). From a checkout:
+  (built by the release and tried on Windows, not yet supported - see [Limits](#limits); it is attached after the
+  release is published, and missing when that build fails). From a checkout:
   `cargo run -p ports --bin showcase` (see [Building](#building)).
 
 ## What it looks like
@@ -148,8 +148,9 @@ shows: the same widget tree, 0 differing pixels, the same text and the same imag
 
 ## Limits
 
-- Supported on Linux only so far. Windows is built by the release (the showcase above) but not yet supported:
-  building on Windows from a checkout is not described here, and the Windows build is not part of the checks above.
+- Supported on Linux only so far. Windows is built by the release (the showcase above), and that executable has
+  been started on a Windows machine and works; it is not yet supported: building on Windows from a checkout is not
+  described here, and the port comparison above runs on Linux only.
 - Building needs a Crystal compiler besides Rust, for the engine's static library.
 - A custom widget written in Rust answers a click only: no focus, keys or hover yet, and it paints with plain
   colours, so it does not follow a theme change.

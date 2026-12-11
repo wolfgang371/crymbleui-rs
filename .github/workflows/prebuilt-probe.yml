@@ -1,0 +1,1030 @@
+name: Prebuilt-engine probe
+
+# The open probes of the plan to ship the engine prebuilt (the parts a desktop without containers or Windows could not
+# measure). Can the engine ship as files a user's cargo links, with nothing else installed? It changes no product
+# code: where the crate cannot yet do what the plan designs (the generated link description), a COPY of the crate
+# does it (tools/prebuilt-probe/: every file there says what it stands in for).
+#
+#   0a  a-sfml        static SFML + CSFML built on the baseline (an ubuntu:22.04 container: glibc 2.35, GCC 11),
+#                     position-independent; which glibc/libstdc++ each archive needs; sizes. Artefact: the set.
+#   0a' a-engine      the engine as the release builds it (stock Crystal on ubuntu-24.04, --release), without iconv;
+#                     its vocabulary; the compiler's libgc.a; their glibc needs. Artefact: the engine.
+#   0b  b-link        in a plain ubuntu:22.04 container with runtime libraries only (no -dev package of anything
+#                     bundled): a fresh program links engine + CSFML + SFML + gc + pcre2 statically and the system
+#                     libraries by runtime name, with rust-lld and with GNU ld; the headless test runs, in place and
+#                     copied elsewhere; NEEDED names system libraries only. Artefacts: the assembled set, the binary.
+#   0c  c-distros     on each image of the input `images` (runtime libraries only): the 0b binary runs; the program
+#                     built there from scratch runs.
+#   0d  d-win-engine  the Windows stage-1 set: the /MT engine (--release --static, without iconv) and the .lib files
+#                     its line names, sizes. Artefact: the set.
+#       d-win-clean   a clean Windows runner, no Crystal: a `cargo new` program with the two lines of
+#                     .cargo/config.toml builds and passes the headless test, imports system DLLs only; without the
+#                     two lines the build script stops with its named message.
+#   summary           one table on the run's page: every probe's question, verdict and the line that proves it.
+#
+# Nothing stops at the first failure: each probe is a step with an id, a step that depends on an
+# earlier one runs only when that one passed (else NOT RUN), and every job ends by recording each step's outcome and
+# its evidence line (tools/prebuilt-probe/record.sh) as an artefact `outcome-<job>`. The summary job reads those and
+# marks a job that recorded nothing. A job that needs an earlier job's artefact still runs when that job failed, and
+# says what is missing. A step whose answer does not depend on an earlier step runs with `if: !cancelled()` (a step
+# without `if:` is skipped after any failure). An artefact a later job reads holds ONE file (its path in the download
+# is then that file's name), and the reader still looks it up by name (tools/prebuilt-probe/locate.sh), listing what
+# it got when the file is not there. In a container job nothing is written into the workspace before the checkout
+# (which empties it; it comes after the package step: an image without git needs tar and gzip for it), so the
+# evidence lives in $RUNNER_TEMP/ev there and is copied into the workspace for the log artefact.
+#
+# Started by hand only (Actions -> Prebuilt-engine probe -> Run workflow): a probe that fails must not mark a release
+# commit red, and this repository reaches GitHub only as a release. Every input below may be changed per run, so a
+# wrong guess about a version, a cmake option or a package name costs a re-run, not a release.
+on:
+  workflow_dispatch:
+    inputs:
+      sfml_ref:
+        description: "0a: SFML tag (or commit) of github.com/SFML/SFML; today's Linux set is stock 3.0.0 (crymbleui's locallib README)"
+        type: string
+        default: "3.0.0"
+      sfml_sha256:
+        description: "0a: SHA-256 of the SFML source tarball; checked when given, printed always"
+        type: string
+        default: ""
+      csfml_ref:
+        description: "0a: CSFML tag (or commit) of github.com/SFML/CSFML; today's Linux set is 3.0.0-rc.3"
+        type: string
+        default: "3.0.0-rc.3"
+      csfml_sha256:
+        description: "0a: SHA-256 of the CSFML source tarball; checked when given, printed always"
+        type: string
+        default: ""
+      sfml_cmake_flags:
+        description: "0a: extra cmake flags for SFML (appended, so they win)"
+        type: string
+        default: ""
+      csfml_cmake_flags:
+        description: "0a: extra cmake flags for CSFML (appended, so they win)"
+        type: string
+        default: ""
+      apt_extra:
+        description: "0a: extra apt packages for the build container"
+        type: string
+        default: ""
+      crymbleui_ref:
+        description: "0a'/0d engines: a branch or tag of github.com/wolfgang371/crymbleui (empty: host/shard.yml's version from the public tags)"
+        type: string
+        default: ""
+      images:
+        description: "0c: the container images, a JSON list"
+        type: string
+        default: '["ubuntu:22.04", "ubuntu:24.04", "debian:12", "fedora:latest"]'
+
+permissions:
+  contents: read
+
+jobs:
+  # 0a. SFML 3 needs CMake 3.22 and C++17: Ubuntu 22.04's cmake 3.22.1 and GCC 11 have both. The sources are the
+  # tarballs GitHub serves for the given refs (the same tree as the release's source assets). SFML is built as the
+  # present Linux set was configured (its cmake files: SFML_USE_SYSTEM_DEPS, so freetype is the system's and is
+  # linked by runtime name, not vendored), but only graphics, window and system: CSFML is built without audio and
+  # network, the engine uses neither, and leaving them out spares vorbis, flac and their -dev packages. Both static
+  # (BUILD_SHARED_LIBS=OFF) and position-independent: the archives end up in a Rust program, which is a PIE. CSFML
+  # must find the static SFML: CSFML_LINK_SFML_STATICALLY and SFML_STATIC_LIBRARIES say so (whichever its cmake reads;
+  # an unused one is only a warning, printed), and with no shared SFML installed a wrong choice fails the configure.
+  a-sfml:
+    name: "0a static SFML + CSFML on ubuntu:22.04"
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      SFML_REF: ${{ inputs.sfml_ref }} # inputs reach scripts as environment variables, never pasted into them
+      SFML_SHA256: ${{ inputs.sfml_sha256 }}
+      CSFML_REF: ${{ inputs.csfml_ref }}
+      CSFML_SHA256: ${{ inputs.csfml_sha256 }}
+      SFML_CMAKE_FLAGS: ${{ inputs.sfml_cmake_flags }}
+      CSFML_CMAKE_FLAGS: ${{ inputs.csfml_cmake_flags }}
+      APT_EXTRA: ${{ inputs.apt_extra }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # nothing into the workspace yet: the checkout, after the packages, empties it
+      - name: Where evidence and output go
+        run: |
+          echo "EV=$RUNNER_TEMP/ev" >> "$GITHUB_ENV"
+          echo "OUT=$GITHUB_WORKSPACE/out" >> "$GITHUB_ENV"
+          echo "P=$RUNNER_TEMP/prefix" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ev"
+
+      - name: Build tools and -dev packages (apt)
+        id: tools
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends tar gzip findutils \
+            build-essential cmake pkg-config curl ca-certificates python3 \
+            libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev libfreetype-dev libgl-dev libgl1-mesa-dev \
+            libpcre2-dev \
+            $APT_EXTRA
+          gcc --version | head -n 1
+          cmake --version | head -n 1
+          echo "$(ldd --version | head -n 1); gcc $(gcc -dumpfullversion); $(cmake --version | head -n 1); pcre2 $(dpkg-query -W -f='${Version}' libpcre2-dev)" | tee "$EV/tools.txt"
+
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+
+      - name: The sources (SFML, CSFML)
+        id: sources
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT"
+          get() { # name repo ref expected-sha
+            local f=$RUNNER_TEMP/$1.tar.gz sha
+            curl -fsSL --retry 3 -o "$f" "https://github.com/SFML/$2/archive/$3.tar.gz"
+            sha=$(sha256sum "$f" | cut -d' ' -f1)
+            echo "$1 $3: sha256 $sha" | tee -a "$OUT/sources.txt"
+            if [ -n "$4" ] && [ "$sha" != "$4" ]; then echo "$1: the SHA-256 is not the one given ($4)" | tee -a "$EV/sources.txt"; return 1; fi
+            mkdir -p "$RUNNER_TEMP/src/$1"
+            tar -xzf "$f" -C "$RUNNER_TEMP/src/$1" --strip-components=1
+          }
+          get sfml SFML "$SFML_REF" "$SFML_SHA256"
+          get csfml CSFML "$CSFML_REF" "$CSFML_SHA256"
+          echo "$(tr '\n' ';' < "$OUT/sources.txt") given: sfml '${SFML_SHA256}', csfml '${CSFML_SHA256}'" | tee -a "$EV/sources.txt"
+
+      - name: Static SFML (graphics, window, system)
+        id: sfml
+        if: ${{ !cancelled() && steps.sources.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/src/sfml" -B "$RUNNER_TEMP/build/sfml" -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DSFML_USE_SYSTEM_DEPS=ON \
+            -DSFML_BUILD_AUDIO=OFF -DSFML_BUILD_NETWORK=OFF -DSFML_BUILD_EXAMPLES=OFF -DSFML_BUILD_DOC=OFF \
+            -DCMAKE_INSTALL_PREFIX="$P/sfml" -DCMAKE_INSTALL_LIBDIR=lib $SFML_CMAKE_FLAGS 2>&1 | tee "$OUT/sfml-configure.log"
+          cmake --build "$RUNNER_TEMP/build/sfml" -j "$(nproc)" > "$OUT/sfml-build.log" 2>&1 || { tail -n 80 "$OUT/sfml-build.log"; exit 1; }
+          cmake --install "$RUNNER_TEMP/build/sfml" > "$OUT/sfml-install.log"
+          ls -l "$P/sfml/lib"
+          # on a line of its own: a failure inside $(...) in an echo does not stop the step
+          compgen -G "$P/sfml/lib/*.a" > /dev/null || { echo "SFML $SFML_REF: no *.a installed in $P/sfml/lib" | tee "$EV/sfml.txt"; exit 1; }
+          echo "SFML $SFML_REF: $(cd "$P/sfml/lib" && ls *.a | tr '\n' ' ')" | tee "$EV/sfml.txt"
+
+      - name: Static CSFML against it (graphics, window, system)
+        id: csfml
+        if: ${{ !cancelled() && steps.sfml.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cmake -S "$RUNNER_TEMP/src/csfml" -B "$RUNNER_TEMP/build/csfml" -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DCSFML_BUILD_AUDIO=OFF -DCSFML_BUILD_NETWORK=OFF -DCSFML_LINK_SFML_STATICALLY=ON -DSFML_STATIC_LIBRARIES=ON \
+            -DCMAKE_PREFIX_PATH="$P/sfml" -DSFML_DIR="$P/sfml/lib/cmake/SFML" \
+            -DCMAKE_INSTALL_PREFIX="$P/csfml" -DCMAKE_INSTALL_LIBDIR=lib $CSFML_CMAKE_FLAGS 2>&1 | tee "$OUT/csfml-configure.log"
+          cmake --build "$RUNNER_TEMP/build/csfml" -j "$(nproc)" > "$OUT/csfml-build.log" 2>&1 || { tail -n 80 "$OUT/csfml-build.log"; exit 1; }
+          cmake --install "$RUNNER_TEMP/build/csfml" > "$OUT/csfml-install.log"
+          ls -l "$P/csfml/lib"
+          # which SFML the configure found, as its cache records it
+          grep -E '^(SFML_DIR|SFML_STATIC_LIBRARIES|CSFML_LINK_SFML_STATICALLY)' "$RUNNER_TEMP/build/csfml/CMakeCache.txt" || true
+          compgen -G "$P/csfml/lib/*.a" > /dev/null || { echo "CSFML $CSFML_REF: no *.a installed in $P/csfml/lib" | tee "$EV/csfml.txt"; exit 1; }
+          echo "CSFML $CSFML_REF: $(cd "$P/csfml/lib" && ls *.a | tr '\n' ' ')" | tee "$EV/csfml.txt"
+
+      # the set: SFML and CSFML (graphics, window, system each, nothing else), the baseline's libpcre2-8.a (the plan
+      # links pcre2 statically, from the baseline system), the headers, and how it was made
+      - name: The set, its sizes, its relocations
+        id: set
+        if: ${{ !cancelled() && steps.csfml.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          S=$OUT/static-set
+          mkdir -p "$S/lib" "$S/include"
+          cp "$P"/sfml/lib/*.a "$P"/csfml/lib/*.a /usr/lib/x86_64-linux-gnu/libpcre2-8.a "$S/lib/"
+          cp -R "$P/sfml/include/." "$P/csfml/include/." "$S/include/"
+          { cat "$OUT/sources.txt"; cat "$EV/tools.txt"
+            echo "SFML cmake: BUILD_SHARED_LIBS=OFF PIC=ON SFML_USE_SYSTEM_DEPS=ON AUDIO=OFF NETWORK=OFF $SFML_CMAKE_FLAGS"
+            echo "CSFML cmake: BUILD_SHARED_LIBS=OFF PIC=ON AUDIO=OFF NETWORK=OFF LINK_SFML_STATICALLY=ON $CSFML_CMAKE_FLAGS"
+          } > "$S/BUILD-INFO.txt"
+          ls -l "$S/lib"
+          n=$(ls "$S"/lib/*.a | wc -l)
+          extra=$(ls "$S/lib" | grep -E 'audio|network' || true)
+          # an absolute 32-bit relocation in code or data is what a non-PIC object has (debug sections carry such
+          # relocations in PIC objects too: not counted); the link of 0b into a PIE is the real test
+          nonpic=$(for a in "$S"/lib/*.a; do LC_ALL=C readelf -r "$a"; done |
+            awk '/^Relocation section/ { dbg = index($0, ".rela.debug") > 0 } !dbg && /R_X86_64_32S? / { n++ } END { print n + 0 }')
+          raw=$(cat "$S"/lib/*.a | wc -c)
+          sfml_raw=$(cat "$S"/lib/lib*sfml*.a | wc -c)
+          packed=$(tar -C "$S/lib" -cf - . | gzip -9 | wc -c)
+          tar -C "$OUT" -czf "$OUT/static-set.tar.gz" static-set
+          [ -z "$extra" ] || { echo "audio or network were built: $extra" | tee "$EV/set.txt"; exit 1; }
+          echo "$n archives, $raw bytes raw ($sfml_raw SFML+CSFML), $packed tar|gzip -9; non-PIC relocations: $nonpic" | tee "$EV/set.txt"
+
+      - name: The archives' glibc / libstdc++ needs (newest binding, __isoc23_*)
+        id: glibc
+        if: ${{ !cancelled() && steps.set.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python3 tools/prebuilt-probe/glibc_need.py "$OUT"/static-set/lib/*.a | tee "$EV/glibc.txt"
+
+      # one file: in the download it is then `static-set.tar.gz` at the top
+      - name: Upload the set
+        if: ${{ !cancelled() && steps.set.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-static-set
+          path: out/static-set.tar.gz
+
+      - name: Collect the logs
+        if: always()
+        run: |
+          mkdir -p out/ev
+          cp "$EV"/* out/ev/ 2> /dev/null || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-sfml-logs
+          path: |
+            out/*.log
+            out/*.txt
+            out/ev/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh outcome/a-sfml.tsv "$@"; }
+          r "0a tools" "gcc 11 / cmake / -dev packages on ubuntu:22.04" "${{ steps.tools.outcome }}" "$EV/tools.txt"
+          r "0a sources" "the SFML and CSFML tarballs (SHA-256)" "${{ steps.sources.outcome }}" "$EV/sources.txt"
+          r "0a SFML" "static SFML builds on glibc 2.35 / GCC 11, PIC" "${{ steps.sfml.outcome }}" "$EV/sfml.txt"
+          r "0a CSFML" "static CSFML builds against the static SFML" "${{ steps.csfml.outcome }}" "$EV/csfml.txt"
+          r "0a set" "graphics/window/system only; sizes" "${{ steps.set.outcome }}" "$EV/set.txt"
+          r "0a glibc" "no archive needs more than Ubuntu 22.04 has (glibc 2.35, GLIBCXX_3.4.30)" "${{ steps.glibc.outcome }}" "$EV/glibc.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-a-sfml
+          path: outcome/a-sfml.tsv
+
+  # 0a'. The engine exactly as the release's Linux job builds it (stock Crystal 1.22.2 on ubuntu-24.04, `make -C host
+  # lib PROFILE=release`), plus -Dwithout_iconv: the plan builds every shipped engine without iconv. The flag goes
+  # through the Makefile's LIBFLAGS, which it already forwards to the library's compile (tools/compile.sh), so no
+  # product file changes; the dump is compiled without it, and its vocabulary does not depend on it. The compiler's
+  # libgc.a is the one its link line names (-L): phase 0 measured Crystal 1.22.2's to need glibc 2.34 at the most.
+  a-engine:
+    name: "0a' the engine (stock Crystal, --release, without iconv)"
+    runs-on: ubuntu-24.04 # pinned as the release's: crymbleui's vendored shared SFML (for the dump) needs its libraries
+    timeout-minutes: 60
+    env:
+      CRYMBLEUI_REF: ${{ inputs.crymbleui_ref }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Where evidence and output go
+        run: |
+          echo "EV=$GITHUB_WORKSPACE/ev" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/ev" "$GITHUB_WORKSPACE/out/linux-engine"
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      # as the release's job: the SFML 3 runtime, for running the dump against crymbleui's shared set
+      - name: SFML runtime (for the dump)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgl1-mesa-dev libopenal1 libfreetype6 libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 libvorbisfile3 libflac12
+
+      - name: crymbleui (shards install)
+        working-directory: host
+        run: |
+          if [ -n "$CRYMBLEUI_REF" ]; then
+            git clone --depth 1 --branch "$CRYMBLEUI_REF" https://github.com/wolfgang371/crymbleui.git ../../crymbleui-src
+            printf 'dependencies:\n  crymble-ui:\n    path: ../../crymbleui-src\n' > shard.override.yml
+          else
+            echo "no crymbleui_ref given: host/shard.yml's version must resolve against crymbleui's public tags"
+          fi
+          shards install
+
+      - name: The engine (release, -Dwithout_iconv)
+        id: engine
+        run: |
+          set -euo pipefail
+          crystal --version
+          make -C host lib PROFILE=release LIBFLAGS=-Dwithout_iconv
+          cat host/bin/release/build.log host/bin/release/libcrymbleui.link
+          ls -l host/bin/release
+          echo "$(crystal --version | head -n 1): libcrymbleui.a $(wc -c < host/bin/release/libcrymbleui.a) bytes" | tee "$EV/engine.txt"
+
+      - name: Its vocabulary against the crate's
+        id: vocab
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          diff=$(cmp host/bin/release/libcrymbleui.vocab rust/crymbleui/vocab.txt 2>&1)
+          if [ $? != 0 ]; then echo "the engine's vocabulary DIFFERS from the crate's vocab.txt: $diff" | tee "$EV/vocab.txt"; exit 1; fi
+          echo "the engine's vocabulary equals the crate's vocab.txt" | tee "$EV/vocab.txt"
+
+      - name: No iconv in the engine
+        id: iconv
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          hits=$(nm -u host/bin/release/libcrymbleui.a | grep -E ' U (iconv|iconv_open|iconv_close|libiconv[a-z_]*)$' | tr -s ' \n' ' ')
+          if [ -n "$hits" ]; then echo "the engine still calls iconv:$hits" | tee "$EV/iconv.txt"; exit 1; fi
+          echo "no undefined iconv, iconv_open, iconv_close in libcrymbleui.a" | tee "$EV/iconv.txt"
+
+      # the compiler's own libgc.a: from the directory its link line names (-L), where the compile found it
+      - name: The engine set (engine, vocabulary, the compiler's libgc.a)
+        id: collect
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          gc=""
+          for d in $(tr ' ' '\n' < host/bin/release/libcrymbleui.link | sed -n 's/^-L//p'); do
+            [ -f "$d/libgc.a" ] && { gc=$d/libgc.a; break; }
+          done
+          [ -n "$gc" ] || { echo "no libgc.a in the line's -L directories" | tee "$EV/collect.txt"; exit 1; }
+          E=out/linux-engine
+          cp host/bin/release/libcrymbleui.a host/bin/release/libcrymbleui.vocab host/bin/release/libcrymbleui.link \
+            host/bin/release/build.log "$gc" "$E/"
+          sha256sum "$E"/*.a
+          tar -C out -czf out/linux-engine.tar.gz linux-engine
+          echo "libgc.a from $gc ($(wc -c < "$gc") bytes); engine packed with gc: $(tar -C "$E" -cf - libcrymbleui.a libgc.a | gzip -9 | wc -c) bytes tar|gzip -9" | tee "$EV/collect.txt"
+
+      - name: The engine's and libgc.a's glibc / libstdc++ needs
+        id: glibc
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          python3 tools/prebuilt-probe/glibc_need.py out/linux-engine/libcrymbleui.a out/linux-engine/libgc.a | tee "$EV/glibc.txt"
+
+      # one file: in the download it is then `linux-engine.tar.gz` at the top
+      - name: Upload the engine
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-engine
+          path: out/linux-engine.tar.gz
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a-engine-logs
+          path: |
+            host/bin/release/*.log
+            host/bin/release/libcrymbleui.link
+            ev/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh outcome/a-engine.tsv "$@"; }
+          r "0a' engine" "the release engine builds (-Dwithout_iconv)" "${{ steps.engine.outcome }}" "$EV/engine.txt"
+          r "0a' vocab" "its vocabulary = the crate's vocab.txt" "${{ steps.vocab.outcome }}" "$EV/vocab.txt"
+          r "0a' iconv" "no iconv call left in the engine" "${{ steps.iconv.outcome }}" "$EV/iconv.txt"
+          r "0a' gc" "the stock compiler's libgc.a collected" "${{ steps.collect.outcome }}" "$EV/collect.txt"
+          r "0a' glibc" "engine + libgc.a need nothing above Ubuntu 22.04's glibc 2.35 / GLIBCXX_3.4.30" "${{ steps.glibc.outcome }}" "$EV/glibc.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-a-engine
+          path: outcome/a-engine.tsv
+
+  # 0b. A user's machine as the plan promises to serve it: Ubuntu 22.04 with the runtime libraries a desktop has, and
+  # what a Rust user installs anyway (rustup, and gcc with libc6-dev: rustc links through `cc`). No -dev package of
+  # anything the engine bundles or links: the step asserts it (the C toolchain's own -dev packages are allowed, and
+  # listed). There the engine crate's directory is assembled from 0a and 0a' (the archives, the vocabulary, the
+  # generated link description), and the program make_toy.sh writes is built with rust-lld (rustc's default) and with
+  # GNU ld, which links archives in one pass and so tests the order.
+  b-link:
+    name: "0b the static link in a plain ubuntu:22.04"
+    needs: [a-sfml, a-engine]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # nothing into the workspace yet: the checkout, after the packages, empties it
+      - name: Where evidence and output go
+        run: |
+          echo "EV=$RUNNER_TEMP/ev" >> "$GITHUB_ENV"
+          echo "W=$RUNNER_TEMP/probe" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ev" "$RUNNER_TEMP/probe"
+
+      - name: Runtime libraries, gcc, rustup - nothing else
+        id: install
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends tar gzip findutils mawk curl ca-certificates gcc libc6-dev \
+            libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 libfreetype6 libstdc++6
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$("$HOME/.cargo/bin/rustc" --version); $(gcc --version | head -n 1); $(ldd --version | head -n 1)" | tee "$EV/install.txt"
+
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+
+      - name: No -dev package of a bundled or linked library
+        id: nodev
+        if: ${{ !cancelled() }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          dev=$(dpkg-query -W -f='${Package}\n' | grep -E -- '-dev$' | sort)
+          echo "installed -dev packages:"; echo "$dev"
+          # the C toolchain's own (libc6-dev and what it pulls in, gcc's libgcc-N-dev) are what a Rust user has anyway
+          other=$(grep -vxE 'libc6-dev|linux-libc-dev|libcrypt-dev|libnsl-dev|libtirpc-dev|libgcc-[0-9]+-dev' <<< "$dev" | tr '\n' ' ')
+          if [ -n "${other// /}" ]; then echo "-dev packages beyond the C toolchain's: $other" | tee "$EV/nodev.txt"; exit 1; fi
+          echo "-dev packages: only the C toolchain's ($(tr '\n' ' ' <<< "$dev"))" | tee "$EV/nodev.txt"
+
+      - uses: actions/download-artifact@v4
+        id: get-set
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: linux-static-set
+          path: dl/static
+      - uses: actions/download-artifact@v4
+        id: get-engine
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: linux-engine
+          path: dl/engine
+
+      # the engine crate's directory as phase 2 would fill it: every archive, the vocabulary, the description
+      - name: The engine set (0a + 0a') and its link description
+        id: set
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          E=$W/engine
+          mkdir -p "$E" "$W/x" out
+          static=$(bash tools/prebuilt-probe/locate.sh dl/static static-set.tar.gz) ||
+            { echo "0a's set is missing (job a-sfml)" | tee "$EV/set.txt"; exit 1; }
+          engine=$(bash tools/prebuilt-probe/locate.sh dl/engine linux-engine.tar.gz) ||
+            { echo "0a''s engine is missing (job a-engine)" | tee "$EV/set.txt"; exit 1; }
+          tar -xzf "$static" -C "$W/x"
+          tar -xzf "$engine" -C "$W/x"
+          cp "$W"/x/static-set/lib/*.a "$W"/x/linux-engine/libcrymbleui.a "$W"/x/linux-engine/libgc.a \
+            "$W"/x/linux-engine/libcrymbleui.vocab "$E/"
+          bash tools/prebuilt-probe/linux_description.sh "$E" 2>&1 | tee -a "$EV/set.txt"
+          ls -l "$E"
+          tar -C "$W" -czf out/linux-engine-set.tar.gz engine
+          echo "the set: $(ls "$E"/*.a | wc -l) archives, $(cat "$E"/*.a | wc -c) bytes raw, $(tar -C "$E" -cf - . | gzip -9 | wc -c) bytes tar|gzip -9 (crates.io: 10485760)" | tee "$EV/set.txt"
+
+      - name: Upload the engine set (for 0c)
+        if: ${{ !cancelled() && steps.set.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-engine-set
+          path: out/linux-engine-set.tar.gz
+
+      - name: The user's program (cargo new + the crate's copy)
+        id: toy
+        if: ${{ !cancelled() && steps.set.outcome == 'success' && steps.install.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          bash tools/prebuilt-probe/make_toy.sh . "$W" 2>&1 | tee "$EV/toy.txt"
+
+      - name: "Link with rust-lld (rustc's default), run, run the copy"
+        id: lld
+        if: ${{ !cancelled() && steps.toy.outcome == 'success' }}
+        run: |
+          unset RUSTFLAGS
+          export CRYMBLEUI_LIB_DIR=$W/engine PHASE0_LINK_DESC=$W/engine/link-description.txt
+          bash tools/prebuilt-probe/user_build.sh "$W" lld "$EV/lld.txt"
+
+      - name: "Link with GNU ld (-fuse-ld=bfd), run, run the copy"
+        id: bfd
+        if: ${{ !cancelled() && steps.toy.outcome == 'success' }}
+        run: |
+          export RUSTFLAGS="-C link-arg=-fuse-ld=bfd"
+          export CRYMBLEUI_LIB_DIR=$W/engine PHASE0_LINK_DESC=$W/engine/link-description.txt
+          bash tools/prebuilt-probe/user_build.sh "$W" bfd "$EV/bfd.txt"
+
+      # the binary of the default arm (or GNU ld's, should only that one have linked), for 0c; tar keeps its mode
+      - name: The test binary (for 0c)
+        id: binary
+        if: ${{ !cancelled() && (steps.lld.outcome == 'success' || steps.bfd.outcome == 'success') }}
+        run: |
+          set -euo pipefail
+          arm=lld; [ "${{ steps.lld.outcome }}" = success ] || arm=bfd
+          mkdir -p out/bin && cp "$(cat "$W/$arm.exe-path")" out/bin/headless-test
+          tar -C out/bin -czf out/linux-test-binary.tar.gz headless-test
+          echo "the $arm arm's binary, $(wc -c < out/bin/headless-test) bytes"
+
+      - name: Upload the test binary
+        if: ${{ !cancelled() && steps.binary.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-binary
+          path: out/linux-test-binary.tar.gz
+
+      # into the workspace first: in a container job `runner.temp` names the host's directory, not the container's
+      - name: Collect the logs
+        if: always()
+        run: |
+          mkdir -p out/logs/ev
+          cp "$W"/*.log "$W"/engine/link-description.txt out/logs/ 2> /dev/null || true
+          cp "$EV"/* out/logs/ev/ 2> /dev/null || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b-link-logs
+          path: out/logs/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh outcome/b-link.tsv "$@"; }
+          r "0b install" "runtime libraries + gcc + rustup on ubuntu:22.04" "${{ steps.install.outcome }}" "$EV/install.txt"
+          r "0b no -dev" "no -dev package of a bundled or linked library" "${{ steps.nodev.outcome }}" "$EV/nodev.txt"
+          r "0b set" "engine + CSFML + SFML + pcre2 + gc, the description; size" "${{ steps.set.outcome }}" "$EV/set.txt"
+          r "0b rust-lld" "links by runtime names; 27 headless tests in place and copied; NEEDED system only" "${{ steps.lld.outcome }}" "$EV/lld.txt"
+          r "0b GNU ld" "the same with GNU ld (archive order; LLD in .comment fails it)" "${{ steps.bfd.outcome }}" "$EV/bfd.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-b-link
+          path: outcome/b-link.tsv
+
+  # 0c. The other distributions a user may have, each with runtime libraries only: (i) the binary 0b linked on the
+  # baseline runs; then, after gcc and rustup are added, (ii) the program built there from scratch against the same
+  # engine set runs too. The dnf names are Fedora's packages of the same sonames (systemd-libs holds libudev.so.1).
+  c-distros:
+    name: "0c ${{ matrix.image }}"
+    needs: [b-link]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ${{ matrix.image }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(inputs.images) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE: ${{ matrix.image }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Where evidence and output go, and this leg's name
+        id: leg
+        run: |
+          echo "EV=$RUNNER_TEMP/ev" >> "$GITHUB_ENV"
+          echo "W=$RUNNER_TEMP/probe" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/ev" "$RUNNER_TEMP/probe"
+          slug=${IMAGE//[\/:]/-}
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          echo "SLUG=$slug" >> "$GITHUB_ENV"
+          cat /etc/os-release
+
+      # the tools the checkout (tar, gzip: these images have no git) and the scripts (awk, find) need come with these
+      - name: Runtime libraries only
+        id: runtime
+        run: |
+          set -euo pipefail
+          if command -v apt-get > /dev/null; then
+            apt-get update
+            apt-get install -y --no-install-recommends tar gzip mawk findutils debianutils \
+              libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 libfreetype6 libstdc++6
+          elif command -v dnf > /dev/null; then
+            dnf install -y tar gzip gawk findutils which glibc-common \
+              libX11 libXrandr libXcursor libXi systemd-libs freetype libstdc++
+          else
+            echo "neither apt-get nor dnf in $IMAGE" | tee "$EV/runtime.txt"; exit 1
+          fi
+          echo "$IMAGE: $(ldd --version 2>&1 | head -n 1)" | tee "$EV/runtime.txt"
+
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+
+      - uses: actions/download-artifact@v4
+        id: get-binary
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: linux-test-binary
+          path: dl/binary
+
+      - name: (i) The binary 0b linked on the baseline, run here
+        id: run
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          bin=$(bash tools/prebuilt-probe/locate.sh dl/binary linux-test-binary.tar.gz) ||
+            { echo "0b's binary is missing (job b-link)" | tee "$EV/run.txt"; exit 1; }
+          mkdir -p "$W/bin" && tar -xzf "$bin" -C "$W/bin" || { echo "$bin does not unpack" | tee "$EV/run.txt"; exit 1; }
+          ldd "$W/bin/headless-test" | tee "$W/ldd.txt"
+          missing=$(grep -c 'not found' "$W/ldd.txt")
+          out=$(cd "$W/bin" && ./headless-test 2>&1); status=$?
+          echo "$out" | tail -n 40
+          result=$(grep 'test result:' <<< "$out" | tail -n 1)
+          echo "$IMAGE: exit $status; ${result:-no test result line}; libraries not found: $missing" | tee "$EV/run.txt"
+          [ "$status" = 0 ] && [ "$missing" = 0 ]
+
+      - name: gcc and rustup (what a Rust user has)
+        id: toolchain
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          if command -v apt-get > /dev/null; then
+            apt-get install -y --no-install-recommends curl ca-certificates gcc libc6-dev
+          else
+            command -v curl > /dev/null || dnf install -y curl
+            dnf install -y gcc binutils
+          fi
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          echo "$IMAGE: $("$HOME/.cargo/bin/rustc" --version); $(gcc --version | head -n 1)" | tee "$EV/toolchain.txt"
+
+      # judges what the two install steps left, whatever rustup did; without gcc the toolchain's packages are not
+      # there and there is nothing to judge
+      - name: Still no -dev package of a bundled library
+        id: nodev
+        if: ${{ !cancelled() && steps.toolchain.outcome != 'skipped' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          command -v gcc > /dev/null || { echo "$IMAGE: no gcc: the toolchain's packages did not install, nothing to judge" | tee "$EV/nodev.txt"; exit 1; }
+          if command -v apt-get > /dev/null; then
+            dev=$(dpkg-query -W -f='${Package}\n' | grep -E -- '-dev$' | sort)
+            # the C toolchain's own (libc6-dev and what it pulls in, gcc's libgcc-N-dev) are what a Rust user has anyway
+            other=$(grep -vxE 'libc6-dev|linux-libc-dev|libcrypt-dev|libnsl-dev|libtirpc-dev|libgcc-[0-9]+-dev' <<< "$dev" | tr '\n' ' ')
+          else
+            dev=$(rpm -qa --qf '%{NAME}\n' | grep -E -- '-devel$' | sort)
+            other=$(grep -vxE 'glibc-devel|libxcrypt-devel' <<< "$dev" | tr '\n' ' ')
+          fi
+          echo "installed -dev(el) packages:"; echo "$dev"
+          if [ -n "${other// /}" ]; then echo "$IMAGE: -dev packages beyond the C toolchain's: $other" | tee "$EV/nodev.txt"; exit 1; fi
+          echo "$IMAGE: -dev(el) packages: only the C toolchain's ($(tr '\n' ' ' <<< "$dev"))" | tee "$EV/nodev.txt"
+
+      - uses: actions/download-artifact@v4
+        id: get-set
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: linux-engine-set
+          path: dl/set
+
+      - name: (ii) The program built here from scratch, run, run the copy
+        id: build
+        if: ${{ !cancelled() && steps.toolchain.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          setfile=$(bash tools/prebuilt-probe/locate.sh dl/set linux-engine-set.tar.gz) ||
+            { echo "0b's engine set is missing (job b-link)" | tee "$EV/build.txt"; exit 1; }
+          tar -xzf "$setfile" -C "$W"
+          bash tools/prebuilt-probe/make_toy.sh . "$W" 2>&1 | tee -a "$EV/build.txt"
+          unset RUSTFLAGS
+          export CRYMBLEUI_LIB_DIR=$W/engine PHASE0_LINK_DESC=$W/engine/link-description.txt
+          bash tools/prebuilt-probe/user_build.sh "$W" default "$EV/build.txt"
+
+      # into the workspace first: in a container job `runner.temp` names the host's directory, not the container's
+      - name: Collect the logs
+        if: always()
+        run: |
+          mkdir -p out/logs/ev
+          cp "$W"/*.log "$W"/ldd.txt out/logs/ 2> /dev/null || true
+          cp "$EV"/* out/logs/ev/ 2> /dev/null || true
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c-distros-logs-${{ steps.leg.outputs.slug }}
+          path: out/logs/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh "outcome/c-distros-$SLUG.tsv" "$@"; }
+          r "0c $IMAGE runtime" "the runtime libraries install" "${{ steps.runtime.outcome }}" "$EV/runtime.txt"
+          r "0c $IMAGE run" "(i) the binary linked on 22.04 runs here" "${{ steps.run.outcome }}" "$EV/run.txt"
+          r "0c $IMAGE toolchain" "gcc + rustup install" "${{ steps.toolchain.outcome }}" "$EV/toolchain.txt"
+          r "0c $IMAGE no -dev" "still no -dev package of a bundled library" "${{ steps.nodev.outcome }}" "$EV/nodev.txt"
+          r "0c $IMAGE build" "(ii) built here from scratch, runs, the copy too" "${{ steps.build.outcome }}" "$EV/build.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-c-distros-${{ steps.leg.outputs.slug }}
+          path: outcome/c-distros-${{ steps.leg.outputs.slug }}.tsv
+
+  # 0d, part 1. The Windows stage-1 engine as the release's Windows job builds it (Crystal 1.22.2, the MSVC developer
+  # environment, crymbleui's vendored /MT SFML and CSFML through its setup.bat, tools/compile.sh with --release
+  # --static), plus -Dwithout_iconv (compile.sh forwards every flag), then the set the engine crate would carry: the
+  # engine and each .lib its line names that is not the system's (tools/prebuilt-probe/win_engine_set.sh).
+  d-win-engine:
+    name: "0d the Windows stage-1 set (/MT, without iconv)"
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      # Git's bash rewrites an argument that looks like a POSIX path (`/nologo`, `/OUT:x`) for a native program: off,
+      # so the MSVC tools get their options as written
+      MSYS_NO_PATHCONV: "1"
+      CRYMBLEUI_REF: ${{ inputs.crymbleui_ref }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # as the release's job: text as committed (no CRLF): the vocabulary is compared byte for byte
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      # in Git's bash's own form (/d/a/...): the runner gives these directories in Windows' (D:\a\...)
+      - name: Where evidence and output go
+        run: |
+          ws=$(cygpath -u "$GITHUB_WORKSPACE")
+          echo "EV=$ws/ev" >> "$GITHUB_ENV"
+          mkdir -p "$ws/ev" "$ws/out"
+
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.22.2"
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: crymbleui (shards install)
+        working-directory: host
+        run: |
+          if [ -n "$CRYMBLEUI_REF" ]; then
+            git clone --depth 1 --branch "$CRYMBLEUI_REF" https://github.com/wolfgang371/crymbleui.git ../../crymbleui-src
+            printf 'dependencies:\n  crymble-ui:\n    path: ../../crymbleui-src\n' > shard.override.yml
+          else
+            echo "no crymbleui_ref given: host/shard.yml's version must resolve against crymbleui's public tags"
+          fi
+          shards install
+
+      # as the release's job; the two directories also as variables of their own: the set's libraries are found there
+      - name: Wire vendored SFML/CSFML (from setup.bat)
+        shell: cmd
+        run: |
+          call host\lib\crymble-ui\setup.bat
+          echo LIB=%LIB%>> %GITHUB_ENV%
+          echo INCLUDE=%INCLUDE%>> %GITHUB_ENV%
+          echo SFML_LIBPATHS=/LIBPATH:"%SFML3%\lib\win32" /LIBPATH:"%CSFML3%\lib\win32">> %GITHUB_ENV%
+          echo SFML3_LIB=%SFML3%\lib\win32>> %GITHUB_ENV%
+          echo CSFML3_LIB=%CSFML3%\lib\win32>> %GITHUB_ENV%
+
+      - name: The engine (release, --static, -Dwithout_iconv), its line, its vocabulary file
+        id: engine
+        working-directory: host
+        run: |
+          set -euo pipefail
+          out=bin/release-msvc
+          mkdir -p $out
+          sh tools/compile.sh library $out/crymbleui --release --static -Dwithout_iconv > $out/build.log 2>&1 ||
+            { cat $out/build.log; exit 1; }
+          cat $out/build.log
+          line="$(grep -F ' /link ' $out/build.log)"
+          echo "$line $SFML_LIBPATHS" > $out/libcrymbleui.link
+          lib /nologo /OUT:$out/crymbleui.lib $out/crymbleui.obj
+          sh tools/compile.sh dump $out/dump --release --static > $out/dump.log 2>&1 || { cat $out/dump.log; exit 1; }
+          $out/dump.exe > $out/libcrymbleui.vocab
+          iconv=$(grep -ciE '(^| )iconv\.lib( |$)' $out/libcrymbleui.link || true)
+          echo "crymbleui.lib $(wc -c < $out/crymbleui.lib) bytes; iconv.lib in the line: $iconv" | tee "$EV/engine.txt"
+          [ "$iconv" = 0 ]
+
+      - name: Its vocabulary against the crate's
+        id: vocab
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        working-directory: host
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          diff=$(cmp bin/release-msvc/libcrymbleui.vocab ../rust/crymbleui/vocab.txt 2>&1)
+          if [ $? != 0 ]; then echo "the engine's vocabulary DIFFERS from the crate's vocab.txt: $diff" | tee "$EV/vocab.txt"; exit 1; fi
+          echo "the engine's vocabulary equals the crate's vocab.txt" | tee "$EV/vocab.txt"
+
+      - name: The set (the engine and the .lib files its line names), sizes
+        id: set
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          crystal_lib="$(cygpath -u "$(crystal env CRYSTAL_LIBRARY_PATH | cut -d';' -f1)")"
+          echo "looked for in: $(cygpath -u "$SFML3_LIB") $(cygpath -u "$CSFML3_LIB") $crystal_lib"
+          set -o pipefail
+          bash tools/prebuilt-probe/win_engine_set.sh out/win-engine-set host/bin/release-msvc \
+            "$(cygpath -u "$SFML3_LIB")" "$(cygpath -u "$CSFML3_LIB")" "$crystal_lib" | tee "$EV/set.txt"
+
+      # one directory: its files are at the top of the download (the reader still looks crymbleui.lib up by name)
+      - name: Upload the set
+        if: ${{ !cancelled() && steps.set.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-engine-set
+          path: out/win-engine-set/
+
+      - name: Upload the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d-win-engine-logs
+          path: |
+            host/bin/release-msvc/*.log
+            host/bin/release-msvc/libcrymbleui.link
+            ev/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh outcome/d-win-engine.tsv "$@"; }
+          r "0d engine" "the /MT release engine builds without iconv" "${{ steps.engine.outcome }}" "$EV/engine.txt"
+          r "0d vocab" "its vocabulary = the crate's vocab.txt" "${{ steps.vocab.outcome }}" "$EV/vocab.txt"
+          r "0d set" "the .lib files the line names, collected; size against 10 MiB" "${{ steps.set.outcome }}" "$EV/set.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-d-win-engine
+          path: outcome/d-win-engine.tsv
+
+  # 0d, part 2. A clean Windows runner as a user's: no Crystal (asserted), no crymbleui checkout, no MSVC developer
+  # environment for the build (rustc finds Microsoft's linker and the SDK itself, as on a user's machine); only the
+  # set of part 1, this repository's crate sources and the runner's Rust. The program make_toy.sh writes, linked
+  # through the crate's own MSVC branch (the copy's description branch stays idle: no PHASE0_LINK_DESC), which reads
+  # the set's reduced line and checks the C runtime. Arm 1 has the two lines of .cargo/config.toml the plan asks of a
+  # user; arm 2 is the same program without them and must stop in the build script, with its message. The
+  # developer environment comes only after the builds, for dumpbin.
+  d-win-clean:
+    name: "0d a clean Windows runner, no Crystal"
+    needs: [d-win-engine]
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      MSYS_NO_PATHCONV: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      # the work directory in a form both Git's bash and native programs read (D:/a/...)
+      - name: Where evidence and output go
+        run: |
+          ws=$(cygpath -u "$GITHUB_WORKSPACE")
+          echo "EV=$ws/ev" >> "$GITHUB_ENV"
+          echo "W=$(cygpath -m "$RUNNER_TEMP")/probe" >> "$GITHUB_ENV"
+          mkdir -p "$ws/ev" "$(cygpath -u "$RUNNER_TEMP")/probe"
+
+      # gc.dll / iconv-2.dll on PATH say nothing of what the program loads (the dumpbin step reads that): printed only
+      - name: No Crystal on this runner
+        id: nocrystal
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          found=""
+          for x in crystal crystal.exe; do
+            if where "$x" > /dev/null 2>&1; then found="$found $(where "$x" | head -n 1)"; fi
+          done
+          command -v crystal > /dev/null && found="$found $(command -v crystal)"
+          dlls=""
+          for x in gc.dll iconv-2.dll; do
+            if where "$x" > /dev/null 2>&1; then dlls="$dlls $(where "$x" | head -n 1)"; fi
+          done
+          info="gc.dll / iconv-2.dll on PATH (information only):${dlls:- none}"
+          if [ -n "$found" ]; then echo "found:$found; $info" | tee "$EV/nocrystal.txt"; exit 1; fi
+          echo "where crystal: none found; $info" | tee "$EV/nocrystal.txt"
+
+      - uses: actions/download-artifact@v4
+        id: get-set
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: win-engine-set
+          path: ${{ runner.temp }}/probe/dl-engine
+
+      # Git's bash puts its own /usr/bin/link (coreutils) on PATH; should rustc ever look the linker up by name, it
+      # must not find that one (proven in the release's job)
+      - name: Git's link.exe aside
+        if: ${{ !cancelled() }}
+        run: |
+          if [ "$(command -v link)" = /usr/bin/link ]; then mv /usr/bin/link.exe /usr/bin/link.exe.git; echo "moved Git's link.exe aside"; fi
+
+      - name: The user's program (cargo new + the crate's copy), with and without the two lines
+        id: toy
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          rustup show
+          lib=$(bash tools/prebuilt-probe/locate.sh "$W/dl-engine" crymbleui.lib) ||
+            { echo "part 1's set is missing (job d-win-engine)" | tee "$EV/toy.txt"; exit 1; }
+          rm -rf "$W/engine" && cp -R "$(dirname "$lib")" "$W/engine"
+          ls -l "$W/engine"
+          bash tools/prebuilt-probe/make_toy.sh . "$W" 2>&1 | tee -a "$EV/toy.txt"
+          cp -R "$W/app" "$W/app-without"
+          mkdir -p "$W/app/.cargo"
+          printf '[target.x86_64-pc-windows-msvc]\nrustflags = ["-C", "target-feature=+crt-static"]\n' > "$W/app/.cargo/config.toml"
+          echo "app/.cargo/config.toml:"; cat "$W/app/.cargo/config.toml"
+          echo "made: app (with the two lines), app-without" | tee "$EV/toy.txt"
+
+      - name: Arm 1 - with the two lines - builds, runs, the copy runs
+        id: build
+        if: ${{ !cancelled() && steps.toy.outcome == 'success' }}
+        run: |
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS PHASE0_LINK_DESC
+          export CRYMBLEUI_LIB_DIR="$(cygpath -w "$W/engine")"
+          bash tools/prebuilt-probe/user_build.sh "$W" crt-static "$EV/build.txt"
+
+      - name: Arm 2 - without the two lines - stops in the build script, named
+        id: without
+        if: ${{ !cancelled() && steps.toy.outcome == 'success' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          unset RUSTFLAGS CARGO_ENCODED_RUSTFLAGS PHASE0_LINK_DESC
+          export CRYMBLEUI_LIB_DIR="$(cygpath -w "$W/engine")"
+          cd "$W/app-without"
+          cargo build --tests --target-dir "$W/target-without" > "$W/without.log" 2>&1; status=$?
+          cat "$W/without.log"
+          message=$(grep -m1 -E 'crymbleui: .*static C runtime' "$W/without.log" || true)
+          if [ "$status" != 0 ] && [ -n "$message" ]; then
+            echo "stops (exit $status): $message" | tee "$EV/without.txt"
+          else
+            echo "exit $status, message: ${message:-none} - expected a failed build naming the static C runtime" | tee "$EV/without.txt"
+            exit 1
+          fi
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+
+      # with +crt-static nothing of the C runtime is imported, and nothing of the bundle: system DLLs only
+      - name: dumpbin /dependents of the test binary
+        id: deps
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set +e -uo pipefail # GitHub's bash runs with -e: this step reads failures itself
+          exe="$(cat "$W/crt-static.exe-path")"
+          dumpbin /nologo /dependents "$(cygpath -w "$exe")" | tee "$W/dependents.txt"
+          dlls=$(tr -d '\r' < "$W/dependents.txt" | grep -iE '^ +[^ ]+\.dll$' | tr -d ' ' | tr '\n' ' ')
+          bad=$(tr ' ' '\n' <<< "$dlls" | grep -iE '^(gc|iconv-2|libiconv.*|vcruntime.*|msvcp.*|ucrtbase.*|api-ms-win-crt-.*|.*sfml.*|freetype.*|pcre2.*|libgcc.*|libstdc.*)\.dll$' | tr '\n' ' ')
+          if [ -z "$dlls" ]; then echo "no DLL read from dumpbin's output" | tee "$EV/deps.txt"; exit 1; fi
+          if [ -n "${bad// /}" ]; then echo "imports beyond the system's: $bad (all: $dlls)" | tee "$EV/deps.txt"; exit 1; fi
+          echo "system DLLs only: $dlls" | tee "$EV/deps.txt"
+
+      - name: Upload the logs and the test binary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d-win-clean-logs
+          path: |
+            ${{ runner.temp }}/probe/*.log
+            ${{ runner.temp }}/probe/dependents.txt
+            ${{ runner.temp }}/probe/elsewhere-crt-static/
+            ev/
+
+      - name: Record the outcomes
+        if: always()
+        run: |
+          r() { bash tools/prebuilt-probe/record.sh outcome/d-win-clean.tsv "$@"; }
+          r "0d clean" "no Crystal on the runner (gc.dll / iconv-2.dll on PATH: information)" "${{ steps.nocrystal.outcome }}" "$EV/nocrystal.txt"
+          r "0d program" "cargo new + the crate, with and without the two lines" "${{ steps.toy.outcome }}" "$EV/toy.txt"
+          r "0d with" "with the two lines: builds; 27 headless tests in place and copied" "${{ steps.build.outcome }}" "$EV/build.txt"
+          r "0d without" "without them: the build script stops, naming the static C runtime" "${{ steps.without.outcome }}" "$EV/without.txt"
+          r "0d dumpbin" "the program imports system DLLs only" "${{ steps.deps.outcome }}" "$EV/deps.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: outcome-d-win-clean
+          path: outcome/d-win-clean.tsv
+
+  summary:
+    name: "Summary: one table"
+    needs: [a-sfml, a-engine, b-link, c-distros, d-win-engine, d-win-clean]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: outcome-*
+          path: outcome
+          merge-multiple: true
+
+      - name: The table
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          IMAGES: ${{ inputs.images }}
+          INPUTS: ${{ toJSON(inputs) }}
+        run: |
+          set -o pipefail
+          bash tools/prebuilt-probe/summary.sh outcome | tee -a "$GITHUB_STEP_SUMMARY"

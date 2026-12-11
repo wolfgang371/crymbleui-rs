@@ -3,7 +3,7 @@
 # the text drawn since the snap before (`<n>.text`, as the boundary's text-log query answers it) and the images drawn
 # since the snap before (`<n>.images`: each one's identity, rect and tint, as the image-log query answers it - headless
 # no image pixel is drawn, so this is what tells two images apart) and the widget tree
-# (`<n>.tree`: the window's size and title, the quits asked, every path id in tree order, as the tree query answers
+# (`<n>.tree`: the window's size and title, the quits asked, ` not resizable` when asked, every path id in tree order, as the tree query answers
 # it) and the builds the app made so far (`<n>.builds`: the session's count, which the sweep prints beside the port's), written into the out directory beside the steps file and the original as they were played (`steps`,
 # `original`: the Rust half compares them with the current files, so a golden older than either is stale) and the
 # steps as this tool read them (`acts`: the Rust half plays THAT file, so the language has one reader), and what the

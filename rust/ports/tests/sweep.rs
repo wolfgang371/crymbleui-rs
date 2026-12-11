@@ -1,8 +1,8 @@
 // THE PORT SWEEP: every port of `ports::each_port` is played by its steps file (`steps/<port>.steps`) through
 // `Headless`, and at every `snap` compared with what its ORIGINAL showed when the same steps file played it, unchanged,
 // in crymbleui (`host/tools/golden.cr`, written by `make -C host golden`): the same widget tree (path ids in tree
-// order, the window's title and size, the quits the app asked for), 0 differing pixels AND the same text drawn since
-// the snap before (strings and sizes) AND the same images drawn since the snap before (each one's identity - its key,
+// order, the window's title and size, the quits the app asked for, ` not resizable` when asked), 0 differing pixels
+// AND the same text drawn since the snap before (strings and sizes) AND the same images drawn since the snap before (each one's identity - its key,
 // for embedded bytes with their size and digest -, rect and tint: headless draws no image pixel). One verdict per port - identical, differs at a snap (the tree's first difference, how many pixels, where,
 // which strings), could not run (why) - and once per run what the port PRINTED (its stdout) against what the original
 // printed (golden.cr's `stdout`): so each port is played in a child process of this test (`harness = false`), the

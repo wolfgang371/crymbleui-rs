@@ -91,9 +91,9 @@ module CrymbleUIHost
     # Opened on a session's app, which keeps its scheduler, its focus and shortcut managers - its start and its first
     # frames ran there: its timers, its focus - where a window renderer makes new ones. Its timers run when the clock
     # is advanced (`advance`), as headless: the window's own scheduler, which its ticks run, holds none
-    def initialize(width : Int32, height : Int32, title : String)
+    def initialize(width : Int32, height : Int32, title : String, resizable : Bool = true)
       scheduler, focus, shortcuts = CrymbleUI::Widget.scheduler, CrymbleUI::Widget.focus_manager, CrymbleUI::Widget.shortcut_manager
-      super(width: width, height: height, title: title)
+      super(width: width, height: height, title: title, resizable: resizable)
       CrymbleUI::Widget.scheduler = scheduler
       CrymbleUI::Widget.focus_manager = @focus_manager = focus
       CrymbleUI::Widget.shortcut_manager = @shortcut_manager = shortcuts

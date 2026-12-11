@@ -353,6 +353,30 @@ describe "the act close" do
   end
 end
 
+private class Fixed < CrymbleUI::App
+  def initialize(@resizable : Bool?)
+  end
+
+  def build : CrymbleUI::Widget
+    r = @resizable
+    if r.nil?
+      window("f", 200, 100) { text("t") } # the builder's default
+    else
+      window("f", 200, 100, resizable: r) { text("t") }
+    end
+  end
+end
+
+describe "the tree's first line" do
+  it "says ` not resizable` when the build's window was asked for a non-resizable OS window, nothing by default" do
+    {nil => "", true => "", false => " not resizable"}.each do |r, said|
+      s = CrymbleUIHost::Session.new(Fixed.new(r))
+      s.tree.lines.first.should eq %(window 200x100 "f" quits 0#{said})
+      s.close
+    end
+  end
+end
+
 describe "the acts a real window adds" do
   size = ->(w : Int32, h : Int32) { Bytes.new(8).tap { |b| IO::ByteFormat::LittleEndian.encode(w, b[0, 4]); IO::ByteFormat::LittleEndian.encode(h, b[4, 4]) } }
 

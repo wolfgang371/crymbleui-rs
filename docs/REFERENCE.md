@@ -25,7 +25,11 @@ text, with the same UI written in crymbleui's Crystal DSL (`tools/crosscheck.sh`
 The static library with its one entry, the boundary between the two (`host/docs/dump_format.md`, "The boundary"),
 `crymbleui::run` for a real window, and `crymbleui::testing` for tests under `cargo test` without one: the todo app
 above runs both ways and shows what its Crystal twin shows. Its port (`rust/ports`) has one field the app above
-lacks, `drive`, what runs at its start: the self-driving window program sets it to act on the app through timers;
+lacks, `drive`, what runs at its start: the self-driving window program sets it to act on the app through timers.
+The OS window is resizable unless the build asks otherwise: `ui.window("Title", 400, 300).resizable(false)`
+(crymbleui's `resizable:`) is read once, when the window opens - a later build's value is ignored, and the browser
+build ignores it; headless it changes nothing but the tree's first line, which then says ` not resizable` (a test's own `resize` is
+an instrument and still resizes; a test in a real window opens that window as the app's would be);
 
 ## Custom widgets
 

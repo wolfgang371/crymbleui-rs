@@ -114,6 +114,7 @@ rm "$work/library.obj" "$work/dump.obj"
 linker=(
   CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link
   "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static -C link-arg=/ignore:4099"
+  "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTDOCFLAGS=-C target-feature=+crt-static"
   "LIB=$LIB"
 )
 if [ "$profile" = debug ]; then

@@ -199,7 +199,8 @@ module CrymbleUIHost
         raise Refusal.new("no display: DISPLAY is not set") if ENV["DISPLAY"]?.presence.nil?
       {% end %}
       w = @app.root.as(CrymbleUI::Window)
-      window = TestWindow.new(width: w.width, height: w.height, title: w.title)
+      # as the app's own window opens (crymbleui's run): title, size and whether it may be resized, read here, once
+      window = TestWindow.new(width: w.width, height: w.height, title: w.title, resizable: w.resizable)
       @app.reset_all_caches
       @window = window
       @headless_frames = @driver.renderer.render_frame_count
@@ -226,7 +227,9 @@ module CrymbleUIHost
     end
 
     # The widget tree as crymbleui names it: `window <width>x<height> <title> quits <n>` (the window's size now - a
-    # resize's -, the title quoted, the quits the app asked for), then ` in a real window` when the app is shown in one;
+    # resize's -, the title quoted, the quits the app asked for), then ` not resizable` when the build's window asked
+    # for an OS window the user cannot resize (crymbleui's `Window#resizable`, read when the OS window opens; the last
+    # build's, as the title), then ` in a real window` when the app is shown in one;
     # then every widget's path id, one a line, in tree order (the window tree, then its overlays: where a target is
     # looked for)
     def tree : String
@@ -234,6 +237,7 @@ module CrymbleUIHost
         if w = @app.root.as?(CrymbleUI::Window)
           width, height = @window.try(&.size) || {@driver.renderer.backend.width, @driver.renderer.backend.height}
           io << "window " << width << 'x' << height << ' ' << w.title.inspect << " quits " << @quits
+          io << " not resizable" unless w.resizable
           io << (in_a_window? ? " in a real window\n" : '\n')
         end
         Target.roots(@app).each { |r| r.find_all { true }.each { |x| io << x.path_id << '\n' } }

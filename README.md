@@ -12,8 +12,8 @@ reactive widget engine with a virtual grid for very large tables.
 You write the UI against a typed builder; your state is an ordinary struct; actions are closures that get the
 state. There is no markup language and no macro DSL: the UI is Rust, checked by the Rust compiler.
 
-- **Version 0.1.1.** Linux. Not on crates.io yet: use it from a checkout (see [Building](#building)).
-- The engine is [crymbleui](https://github.com/wolfgang371/crymbleui) 1.12.1, linked in as a static
+- **Version 0.2.0.** Linux. Not on crates.io yet: use it from a checkout (see [Building](#building)).
+- The engine is [crymbleui](https://github.com/wolfgang371/crymbleui) 1.13.0, linked in as a static
   library. [Try its showcase in a browser](https://wolfgang371.github.io/crymbleui/) to see the widgets.
 - **Try it:** each release attaches the showcase, written in Rust, as a Linux AppImage:
   [crymbleui-rs-showcase-linux-x86_64.AppImage](https://github.com/wolfgang371/crymbleui-rs/releases/latest/download/crymbleui-rs-showcase-linux-x86_64.AppImage)
@@ -162,7 +162,7 @@ The full list is at the end of [docs/REFERENCE.md](docs/REFERENCE.md#not-yet).
 
 The crate links crymbleui as a static library built from this repository's `host/`, so a program needs that library
 built first. What it takes: Rust 1.88 or later (edition 2024), Crystal 1.20 or later with `shards`, and a checkout of
-crymbleui 1.12.1, the version `host/shard.yml` names. A crymbleui checkout carries its SFML libraries
+crymbleui 1.13.0, the version `host/shard.yml` names. A crymbleui checkout carries its SFML libraries
 (`locallib/`); nothing else is installed.
 
 ```bash

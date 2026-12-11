@@ -26,7 +26,7 @@
 # reads, and the event slot of a bound write, which the host writes and the crate reads. The callbacks have no line:
 # the dump's `callbacks` line names them, so the hash covers their shape. Each line: the form, its bytes in hex, the
 # sample.
-wire 22
+wire 23
 str 0300000061c3a9 "aé"
 i32 feffffff -2
 u8 c8 200

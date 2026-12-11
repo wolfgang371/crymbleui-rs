@@ -109,6 +109,54 @@ fn the_tree_names_the_window_and_every_widget_by_its_path_id() {
     });
 }
 
+// An app whose window asks for a resizable OS window or not (`None`: the builder's default); its button flips it
+struct Sizable {
+    resizable: Option<bool>,
+}
+
+impl App for Sizable {
+    fn build(&self, ui: &mut Ui<Self>) {
+        let mut window = ui.window("Sizable", 200, 100);
+        if let Some(r) = self.resizable {
+            window = window.resizable(r);
+        }
+        window.children(|ui| {
+            ui.button("Flip")
+                .id("flip")
+                .action(|s| s.resizable = Some(!s.resizable.unwrap_or(true)));
+        });
+    }
+}
+
+#[test]
+fn the_tree_says_when_the_window_was_asked_not_to_be_resizable() {
+    testing::run(|| {
+        let first = |ui: &Headless<Sizable>| ui.tree().lines().next().unwrap_or_default().to_string();
+        let ui = Headless::new(Sizable { resizable: None }).unwrap();
+        assert_eq!(
+            first(&ui),
+            "window 200x100 \"Sizable\" quits 0",
+            "the default: resizable, not said"
+        );
+        drop(ui);
+        let ui = Headless::new(Sizable { resizable: Some(true) }).unwrap();
+        assert_eq!(first(&ui), "window 200x100 \"Sizable\" quits 0");
+        drop(ui);
+        let mut ui = Headless::new(Sizable { resizable: Some(false) }).unwrap();
+        assert_eq!(
+            first(&ui),
+            "window 200x100 \"Sizable\" quits 0 not resizable",
+            "crymbleui's Window#resizable"
+        );
+        ui.click("flip");
+        assert_eq!(
+            first(&ui),
+            "window 200x100 \"Sizable\" quits 0",
+            "the tree says what the last build asked"
+        );
+    });
+}
+
 // An app whose one button quits
 #[derive(Default)]
 struct Quitter;

@@ -14,7 +14,9 @@
 // 8 MiB itself - so a Rust program keeps its main thread's 1 MiB. The system's libraries come from the linker's own
 // search path (`LIB`). The C runtime is the line's: `libucrt` (the library built with `--static`, the static C
 // runtime) needs a program built with `-C target-feature=+crt-static`, `ucrt` one without; a mismatch is refused
-// here, named, before the linker reports it as symbols defined twice.
+// here, named, before the linker reports it as symbols defined twice. The build script sees only the flags of rustc
+// (RUSTFLAGS): rustdoc compiles and links the doctests with its own (RUSTDOCFLAGS), so `+crt-static` belongs in both;
+// a doctest without it is linked with both C runtimes and fails as symbols defined twice, which nothing here can see.
 
 /// What the line asks of the program's link: the search paths in the line's order, the libraries by name (lower case,
 /// each once, in the order of their first appearance).
@@ -67,7 +69,8 @@ pub fn read_msvc_line(line: &str, static_crt: bool) -> Result<MsvcLink, String> 
     if has("libucrt") && !static_crt {
         return Err(
             "the library links the static C runtime (libucrt, built with --static): build the program with \
-             `-C target-feature=+crt-static` (RUSTFLAGS, or the target's rustflags in .cargo/config.toml)"
+             `-C target-feature=+crt-static` (RUSTFLAGS, or the target's rustflags in .cargo/config.toml), and \
+             the doctests too (RUSTDOCFLAGS, or `build.rustdocflags` in cargo's config: rustdoc reads no RUSTFLAGS)"
                 .into(),
         );
     }

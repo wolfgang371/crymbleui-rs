@@ -442,7 +442,8 @@ impl<A: App> Headless<A> {
 
     /// The widget tree as crymbleui names it: a first line `window <width>x<height> "<title>" quits <n>` (the window's
     /// size now, a [`resize`](Self::resize)'s after one; `<n>` the quits the app asked for: headless a quit closes
-    /// nothing; its failure is none), ending ` in a real window` when the app is shown in one
+    /// nothing; its failure is none), then ` not resizable` when the build's window asked for that
+    /// (`ui.window(..).resizable(false)`), ending ` in a real window` when the app is shown in one
     /// ([`in_window`](Self::in_window): the window open, the app's layers drawn there), then every widget's path id
     /// (`Window/VStack/Count: 1`), one a line, in tree order (the window tree, then its overlays)
     #[track_caller]

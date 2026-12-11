@@ -1,7 +1,7 @@
 # crymbleui vocabulary (crymbleui-host, derive.cr): element CrymbleUI::DSL::BuilderMethods, CrymbleUIHost::Builders; compose CrymbleUIHost::Composites; paint CrymbleUI::PrimitiveBuilder; query CrymbleUIHost::Queries, CrymbleUIHost::Global::Theme; command CrymbleUIHost::Commands; answers CrymbleUIHost::Foreign
-wire 22
+wire 23
 callbacks user build event measure paint grid answer kinds
-version 1.12.1
+version 1.13.0
 struct Color r:u8 g:u8 b:u8 a:u8=255
   const white 255 255 255 255
   const red 255 0 0 255
@@ -112,6 +112,7 @@ call element 14 window children Window
   arg width i32 req
   arg height i32 req
   arg id opt:str opt nil
+  arg resizable bool opt true
 call element 15 text none Text
   arg content str req
   arg id opt:str opt nil

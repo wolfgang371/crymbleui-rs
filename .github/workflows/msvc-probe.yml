@@ -220,7 +220,17 @@ jobs:
             crystal build src/crymbleui_host/static_entry.cr -Dwithout_main -Dskip_crystal_compiler_rt --verbose \
               -o $out/native > $out/native.log 2>&1 || true
             cat $out/native.log
-            line="$(grep -F '/link' $out/native.log)"
+            # the linker's line itself (` /link ` as a word: the compiler's error line repeats the command, and the
+            # name of a response file, `.../linker_args.txt`, holds `/link` too) - or, when the line is longer than
+            # Windows allows a command (the library's many objects), the response file the compiler wrote instead,
+            # `cl.exe @<dir>/linker_args.txt`: the same arguments, UTF-16 with a byte order mark, kept in its cache
+            line="$(grep -m1 -F ' /link ' $out/native.log || true)"
+            if [ -z "$line" ]; then
+              rsp="$(grep -m1 -E 'cl\.exe"? "?@' $out/native.log | sed -E 's/.*cl\.exe"? "?@//; s/"$//' || true)"
+              [ -n "$rsp" ] || { echo "no link line and no response file in $out/native.log"; exit 1; }
+              echo "== the line is in the response file $rsp"
+              line="cl.exe $(iconv -f UTF-16 -t UTF-8 "$(cygpath -u "$rsp")" | tr -d '\r\n')"
+            fi
           fi
           echo "$line $SFML_LIBPATHS" > $out/libcrymbleui.link
           echo "== libcrymbleui.link:"; cat $out/libcrymbleui.link
@@ -238,15 +248,22 @@ jobs:
           link '/?' | head -1 || true
 
       # the crate's build script reads the MSVC line from bin/debug-msvc (and refuses a C runtime that does not match
-      # the library's, by name)
+      # the library's, by name). The doctests are compiled and linked by rustdoc, which reads RUSTDOCFLAGS, not
+      # RUSTFLAGS: without `+crt-static` there too, a doctest asks for the dynamic C runtime (`/defaultlib:msvcrt`)
+      # beside the static one the library's line names (libucrt, libvcruntime; LIBCMT) - LNK2005, LNK4098
       - name: cargo test -p crymbleui (MSVC)
         id: test
         working-directory: rust
         run: |
           set -o pipefail
           export RUSTFLAGS="--print=link-args"
-          [ "$ARM" = static ] && RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+          export RUSTDOCFLAGS=""
+          if [ "$ARM" = static ]; then
+            RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
+            RUSTDOCFLAGS="-C target-feature=+crt-static"
+          fi
           echo "RUSTFLAGS=$RUSTFLAGS"
+          echo "RUSTDOCFLAGS=$RUSTDOCFLAGS"
           cargo test -p crymbleui 2>&1 | tee ../host/bin/debug-msvc/cargo_test.log
 
       - name: dumpbin /dependents of the test binaries

@@ -105,6 +105,8 @@ fn a_c_runtime_other_than_the_programs_is_refused_by_name() {
         e.contains("static C runtime (libucrt") && e.contains("+crt-static"),
         "{e}"
     );
+    // the doctests are linked by rustdoc, which reads its own flags: the advice names them
+    assert!(e.contains("RUSTDOCFLAGS"), "{e}");
     let e = read_msvc_line("cl /link UCRT.lib", true).unwrap_err();
     assert!(e.contains("dynamic C runtime (ucrt)"), "{e}");
     assert!(read_msvc_line("cl /link libucrt.lib", true).is_ok());

@@ -71,11 +71,12 @@ module CrymbleUIHost
   # nothing queued; a matrix's span memo is kept) - and, made on the first line apart from 21, its 19: bindings - the
   # `bind:` kind (a binding's place in its build), the build's values behind u16 0xFFFE, the event slots of bound
   # writes (0x6000_0000 | place); 22: the two in one (a bound write's event is one that ran the app's code: it drops a
-  # matrix's span memo). The callbacks' shape needs no reviewer: the dump names the fields of
+  # matrix's span memo); 23: the tree's first line says ` not resizable` when the build's window asked for that. The
+  # callbacks' shape needs no reviewer: the dump names the fields of
   # `LibCrymbleUI::Callbacks`, read from the struct itself, so a callback added changes the hash without this number
   # (the crate's struct must follow, or it does not compile); this number is for what no line says - a callback's
   # meaning, the framing
-  WIRE_REVISION = 22
+  WIRE_REVISION = 23
 
   # The setter slot that enters an element into its build's handle table (host/docs/dump_format.md, "Handles")
   HANDLE = 0xFD_u8

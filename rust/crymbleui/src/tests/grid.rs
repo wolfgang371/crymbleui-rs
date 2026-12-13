@@ -160,7 +160,7 @@ fn cell(rt: &Runtime<Sheets>, lens: u32, row: i32, col: i32) -> String {
         rt.take_failure().map(|p| panic_text(&p))
     );
     assert_eq!(b[..4], [0; 4], "a cell without actions: id 0");
-    Decoder::new(&dump(), &b[4..]).all(Set::Element)
+    Decoder::new(dump(), &b[4..]).all(Set::Element)
 }
 
 #[test]
@@ -227,7 +227,7 @@ fn a_cell_is_one_element_written_from_the_state_as_it_is_when_asked() {
 fn cell_text(t: &str) -> String {
     let rt = Runtime::new(One(t.to_string()));
     assert_eq!(fake::build(&rt), 0);
-    Decoder::new(&dump(), &rt.output()).all(Set::Element)
+    Decoder::new(dump(), &rt.output()).all(Set::Element)
 }
 
 // The element a cell of that text writes, as a build writes it
@@ -1017,8 +1017,8 @@ fn each_adapter_def_answers_its_value_as_it_crosses_and_its_default_answers_none
 #[test]
 #[cfg_attr(
     miri,
-    ignore = "parses the whole dump once per def (some 35 minutes under Miri); `a_def_handed_on..` and \
-              `each_adapter_def..` cross the same path"
+    ignore = "one question per adapter def (some 35 minutes under Miri while each question parsed the dump; not \
+              measured since it is parsed once); `a_def_handed_on..` and `each_adapter_def..` cross the same path"
 )]
 fn a_grid_answering_no_adapter_def_answers_none_for_each() {
     let rt = app(Numbers {

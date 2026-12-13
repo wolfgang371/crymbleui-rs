@@ -4,3 +4,5 @@ target/
 .shards/
 *.o
 *.a
+# the prebuilt engine crates' archives, vocabulary, description and notices: the release writes them before it packages
+/rust/crymbleui-engine-*/engine/

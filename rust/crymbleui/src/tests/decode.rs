@@ -10,8 +10,11 @@ use std::fmt::Write as _;
 /// The dump the crate is generated from
 pub(crate) const VOCAB: &str = include_str!("../../vocab.txt");
 
-pub(crate) fn dump() -> Dump {
-    parse(VOCAB).expect("the dump parses")
+/// The dump, parsed once per test process: a parse is some 55 s under Miri, which runs the tests one after another in
+/// one process, and a test that asked it per question paid it ten times
+pub(crate) fn dump() -> &'static Dump {
+    static DUMP: std::sync::OnceLock<Dump> = std::sync::OnceLock::new();
+    DUMP.get_or_init(|| parse(VOCAB).expect("the dump parses"))
 }
 
 pub(crate) struct Decoder<'a> {
@@ -299,7 +302,7 @@ pub(crate) fn tree<A: crate::App>(app: A) -> (String, Vec<u8>, usize) {
     );
     let bytes = rt.output().to_vec();
     let d = dump();
-    (Decoder::new(&d, &bytes).all(Set::Element), bytes, rt.actions())
+    (Decoder::new(d, &bytes).all(Set::Element), bytes, rt.actions())
 }
 
 pub(crate) fn panic_text(p: &Box<dyn std::any::Any + Send>) -> String {

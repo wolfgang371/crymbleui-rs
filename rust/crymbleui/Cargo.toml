@@ -6,13 +6,37 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-publish.workspace = true
 readme = "../../README.md"
 keywords = ["gui", "ui", "widgets", "crystal", "retained-mode"]
 categories = ["gui"]
 # the static library crymbleui is linked in once: two versions of this crate in one program would be two Crystal
 # runtimes
 links = "crymbleui"
+# not published by hand: crates.io gets the packages a release tested, from the release workflow (not built yet)
+publish = false
+# What a package holds: the build (the generator and the library's reading included), the dump, the sources. Not the
+# tests: they read the repository (the ports, the library of host/bin)
+include = [
+    "/Cargo.toml",
+    "/build.rs",
+    "/generator.rs",
+    "/library_source.rs",
+    "/msvc_link.rs",
+    "/vocab.txt",
+    "/src/*.rs",
+]
+
+# The engine, prebuilt for each target that has one: what a packaged crate links (its build script, library_source.rs)
+[target.x86_64-unknown-linux-gnu.dependencies]
+crymbleui-engine-x86_64-unknown-linux-gnu.workspace = true
+
+[target.x86_64-pc-windows-msvc.dependencies]
+crymbleui-engine-x86_64-pc-windows-msvc.workspace = true
+
+# Until a Windows engine for Rust's default C runtime exists, an MSVC build stops without `+crt-static`: docs.rs
+# builds the Linux target only
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
 
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"

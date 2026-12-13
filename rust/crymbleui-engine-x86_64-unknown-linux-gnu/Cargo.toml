@@ -1,0 +1,21 @@
+[package]
+name = "crymbleui-engine-x86_64-unknown-linux-gnu"
+version.workspace = true
+description = "The prebuilt engine of the crymbleui crate for x86_64-unknown-linux-gnu: not for direct use, depend on crymbleui"
+edition.workspace = true
+# what the engine bundles, each under its own licence: the files in engine/notices/ (engine/NOTICES.md lists them)
+license = "MIT AND Apache-2.0 AND Zlib AND BSD-3-Clause AND Boehm-GC"
+repository.workspace = true
+rust-version.workspace = true
+readme = "README.md"
+keywords = ["gui", "crymbleui"]
+categories = ["gui"]
+# its own value per engine: both engines are in every resolve, and one value twice would conflict. cargo hands the
+# directory this crate's build script prints to crymbleui's as DEP_CRYMBLEUI_ENGINE_<TARGET>_DIR
+links = "crymbleui-engine-x86_64-unknown-linux-gnu"
+# engine/: the archives, the vocabulary, the link description and the notices, which the release writes before it
+# packages (git-ignored: the repository never holds them)
+include = ["/Cargo.toml", "/build.rs", "/src/lib.rs", "/README.md", "/engine/**"]
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]

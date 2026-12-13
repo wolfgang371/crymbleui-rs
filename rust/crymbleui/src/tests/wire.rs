@@ -437,7 +437,7 @@ impl Grid<()> for SpanSample {
 
 #[test]
 fn every_kind_form_of_the_dump_has_its_sample_and_this_crate_writes_its_bytes_under_the_dumps_revision() {
-    let dump = crate::generator::parse(super::decode::VOCAB).unwrap();
+    let dump = super::decode::dump();
     let mut lines = SAMPLES.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
     let rev = lines
         .next()

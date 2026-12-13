@@ -12,17 +12,53 @@ reactive widget engine with a virtual grid for very large tables.
 You write the UI against a typed builder; your state is an ordinary struct; actions are closures that get the
 state. There is no markup language and no macro DSL: the UI is Rust, checked by the Rust compiler.
 
-- **Version 0.2.0.** Linux. Not on crates.io yet: use it from a checkout (see [Building](#building)).
-- The engine is [crymbleui](https://github.com/wolfgang371/crymbleui) 1.13.0, linked in as a static
+- Linux; Windows is built and tested, not yet supported ([Limits](#limits)). Not on crates.io yet: see
+  [Installation](#installation).
+- The engine is [crymbleui](https://github.com/wolfgang371/crymbleui) 1.13.1, linked in as a static
   library. [Try its showcase in a browser](https://wolfgang371.github.io/crymbleui/) to see the widgets.
 - **Try it:** each release attaches the showcase, written in Rust, as a Linux AppImage:
   [crymbleui-rs-showcase-linux-x86_64.AppImage](https://github.com/wolfgang371/crymbleui-rs/releases/latest/download/crymbleui-rs-showcase-linux-x86_64.AppImage)
   (`chmod +x`, then run it; it needs libfuse2, or `--appimage-extract-and-run`). The release also builds it for
   Windows, as one self-contained executable that starts without a console window:
   [crymbleui-rs-showcase-windows-x86_64.exe](https://github.com/wolfgang371/crymbleui-rs/releases/latest/download/crymbleui-rs-showcase-windows-x86_64.exe)
-  (built by the release and tried on Windows, not yet supported - see [Limits](#limits); it is attached after the
-  release is published, and missing when that build fails). From a checkout:
-  `cargo run -p ports --bin showcase` (see [Building](#building)).
+  (built by the release and tried on Windows, not yet supported - see [Limits](#limits)). From a checkout:
+  `cargo run -p ports --bin showcase` (see [Building the engine](#building-the-engine)).
+
+## Installation
+
+```bash
+cargo add crymbleui
+cargo run
+```
+
+That is all, once crymbleui is on crates.io - it is not there yet. Every release after 0.2.1 packages the crate
+together with its prebuilt engine, builds a fresh program from exactly those packages on a machine without Crystal
+(below), and attaches them to the release; a release becomes public only once its packages passed and are attached.
+Publishing them on crates.io comes next. Until then, use it from a checkout
+([Building the engine](#building-the-engine)).
+
+Nothing else is installed: no Crystal, no environment variable, no setup step, and crymbleui's build script uses no
+network (cargo downloads the crates, as for any dependency). The engine comes prebuilt in a second crate,
+`crymbleui-engine-<target>`, which cargo takes for your platform at exactly crymbleui's version; it is linked into your
+program, which then runs wherever you copy it on that machine.
+
+- **Linux** x86_64, glibc 2.35 or newer (Ubuntu 22.04 and newer, Debian 12, a current Fedora): it needs the system
+  libraries every desktop has (X11, Xrandr, Xcursor, Xi, udev, freetype, the C++ runtime), no development package.
+- **Windows** x86_64 (MSVC): the engine is built for the static C runtime, so a project sets that once, with two
+  lines in its `.cargo/config.toml` (and, for doctests that use crymbleui, `rustdocflags` with the same value under
+  `[build]`); without them the build stops and names them:
+
+  ```toml
+  [target.x86_64-pc-windows-msvc]
+  rustflags = ["-C", "target-feature=+crt-static"]
+  ```
+
+- Any other target has no prebuilt engine: build it from a checkout ([Building the engine](#building-the-engine)) and
+  name its directory in `CRYMBLEUI_LIB_DIR`.
+
+What each release checks before it attaches the packages: a fresh `cargo new` program adds crymbleui from them alone,
+in plain Ubuntu 22.04 and 24.04 containers that hold only rustup, gcc and those runtime libraries, and on a clean
+Windows machine with the two lines; it builds, runs its tests headless, and runs again as a copy in another directory.
 
 ## What it looks like
 
@@ -148,10 +184,11 @@ shows: the same widget tree, 0 differing pixels, the same text and the same imag
 
 ## Limits
 
-- Supported on Linux only so far. Windows is built by the release (the showcase above), and that executable has
-  been started on a Windows machine and works; it is not yet supported: building on Windows from a checkout is not
-  described here, and the port comparison above runs on Linux only.
-- Building needs a Crystal compiler besides Rust, for the engine's static library.
+- Supported on Linux only so far. Windows is built by the release (the showcase above, and the prebuilt engine, which
+  a fresh program on a clean Windows machine builds and runs headless), and the showcase has been started on a Windows
+  machine and works; it is not yet supported: building the engine on Windows from a checkout is not described here,
+  and the port comparison above runs on Linux only.
+- Building the engine yourself (from a checkout, or for another target) needs a Crystal compiler besides Rust.
 - A custom widget written in Rust answers a click only: no focus, keys or hover yet, and it paints with plain
   colours, so it does not follow a theme change.
 - In a matrix: no copy and paste yet, and no handle to a widget inside a cell.
@@ -159,11 +196,12 @@ shows: the same widget tree, 0 differing pixels, the same text and the same imag
 
 The full list is at the end of [docs/REFERENCE.md](docs/REFERENCE.md#not-yet).
 
-## Building
+## Building the engine
 
-The crate links crymbleui as a static library built from this repository's `host/`, so a program needs that library
-built first. What it takes: Rust 1.88 or later (edition 2024), Crystal 1.20 or later with `shards`, and a checkout of
-crymbleui 1.13.0, the version `host/shard.yml` names. A crymbleui checkout carries its SFML libraries
+For contributors, and for a target without a prebuilt engine. In its own repository the crate does not use the
+engine crates: it links crymbleui as a static library built from this repository's `host/`, so that library is built
+first. What it takes: Rust 1.88 or later (edition 2024), Crystal 1.20 or later with `shards`, and a checkout of
+crymbleui 1.13.1, the version `host/shard.yml` names. A crymbleui checkout carries its SFML libraries
 (`locallib/`); nothing else is installed.
 
 ```bash
@@ -181,7 +219,7 @@ cargo add crymbleui --path ../crymbleui-rs/rust/crymbleui
 cargo run                # the example's window
 ```
 
-The crate finds the library in its own repository, `host/bin/debug/` (`host/bin/release/` for `cargo ... --release`,
+The crate (as a path or git dependency too) finds the library in its own repository, `host/bin/debug/` (`host/bin/release/` for `cargo ... --release`,
 built by `make -C host lib PROFILE=release`). `CRYMBLEUI_LIB_DIR` names another directory holding the three files
 (`libcrymbleui.a`, `libcrymbleui.link`, `libcrymbleui.vocab`), a library built elsewhere: `CRYMBLEUI_LIB_DIR=/path/to/lib
 cargo build`. No environment step otherwise: the SFML libraries are linked into the target directory, which cargo puts
@@ -220,6 +258,7 @@ has, in lines of source:
 - [docs/REFERENCE.md](docs/REFERENCE.md) - every part of the crate in detail
 - [host/docs/dump_format.md](host/docs/dump_format.md) - the vocabulary dump, the wire and the boundary between
   the two languages
+- [host/docs/link_description.md](host/docs/link_description.md) - how a packaged crate links its prebuilt engine
 - [crymbleui](https://github.com/wolfgang371/crymbleui) - the engine: its tutorials, its widgets and its docs apply
   here too, since each Rust builder carries the Crystal builder's name and arguments
 

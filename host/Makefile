@@ -11,6 +11,8 @@
 # build of the library (its profile and a hash of it); each port's goldens carry a copy (`library`), and the sweep
 # calls goldens stale whose copy is not the library's stamp (the library rebuilt after them, or another profile's).
 # Runs `shards install` when lib/ is missing (a crymbleui checkout: shard.override.yml, see the repository's README).
+# The library is refused when it calls iconv (`nm -u`): it is compiled without (tools/compile.sh), so that no engine
+# links an LGPL library; an encoding call brought back into the host or crymbleui fails here, by name.
 # `LIBFLAGS=--emit=llvm-ir` adds a flag to the library's compile only: there, it writes the library's IR beside it,
 # bin/<profile>/crymbleui.ll, for crymbleui's x87 scan (.github/workflows/release.yml). A changed LIBFLAGS alone
 # rebuilds nothing: remove bin/<profile>/ first.
@@ -70,6 +72,8 @@ $(OUT)/libcrymbleui.a: $(SOURCES) tools/compile.sh | $(CRYMBLEUI)
 	$(CRYSTAL_ENV) sh tools/compile.sh library $(OUT)/crymbleui $(MODE) $(LIBFLAGS) > $(OUT)/build.log 2>&1 || { cat $(OUT)/build.log; exit 1; }
 	grep -E '^cc ' $(OUT)/build.log | sed 's|$$| $(addprefix -L,$(SFML))|' > $(OUT)/libcrymbleui.link
 	@test -s $(OUT)/libcrymbleui.link || { echo "no link line in $(OUT)/build.log"; exit 1; }
+	@! nm -u $(OUT)/crymbleui.o | grep -E ' (lib)?iconv(_open|_close)?$$' || { echo "$(OUT)/crymbleui.o calls iconv (above): \
+	  the library is compiled without it (tools/compile.sh); an encoding call (String#encode, IO#set_encoding) brought it back"; exit 1; }
 	rm -f $@ && ar rcs $@ $(OUT)/crymbleui.o && rm $(OUT)/crymbleui.o
 
 $(OUT)/libcrymbleui.stamp: $(OUT)/libcrymbleui.a

@@ -276,7 +276,7 @@ fn the_painter_writes_the_emitters() {
     p.draw_circle(Vec2::ZERO, 3, Color::WHITE);
     let d = dump();
     assert_eq!(
-        Decoder::new(&d, &p.enc.buf).all(Set::Paint),
+        Decoder::new(d, &p.enc.buf).all(Set::Paint),
         "fill_rect#1 Rect(x: 0.0, y: 0.0, width: 10.0, height: 2.0) Color(r: 32, g: 32, b: 32, a: 255)\n\
          draw_text#3 \"50%\" Vec2(x: 4.0, y: 2.0) Color(r: 255, g: 255, b: 255, a: 255) font_scale=-1\n\
          draw_circle#11 Vec2(x: 0.0, y: 0.0) 3.0 Color(r: 255, g: 255, b: 255, a: 255)\n"

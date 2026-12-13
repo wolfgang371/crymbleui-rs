@@ -13,9 +13,9 @@ name: Release
 #              (one self-contained executable of the Windows GUI subsystem - no console window -, linked statically,
 #               the C runtime included; built on a Windows runner with Microsoft's own toolchain, MSVC)
 #
-# The Windows build is new and not yet supported: its job is independent of the Linux one. The release is published
-# when the Linux job has passed, whatever the Windows job does; a failed Windows job leaves the published release
-# without the .exe (or, on a re-run, with the one an earlier run uploaded), and the job red.
+# The Windows build is new and not yet supported as a target, but its engine crate ships with every release: the
+# release becomes public only after the crates were proven and attached (below), so a failed Windows job leaves the
+# release a draft, as any other failed job does.
 #
 # The Crystal side builds against crymbleui as host/shard.yml names it: no shard.override.yml here, so `shards
 # install` resolves the version from crymbleui's public tags. The installed crymbleui brings its SFML/CSFML
@@ -23,15 +23,42 @@ name: Release
 # take them from there. Font and themes are compiled into the library, the showcase's image into the binary: the
 # AppImage needs no runtime resources.
 #
+# THE CRATES. The same run builds the prebuilt engine of each platform into its engine crate's engine/ directory
+# (tools/engine-set.sh: the library, the archives it links, its link description, the licence notices), packages
+# crymbleui and its two engine crates together (`package`), and proves them as a user meets them (`first-build-*`):
+# a fresh `cargo new` program that takes crymbleui from exactly those .crate files - a local registry, offline - in
+# plain ubuntu:22.04 and ubuntu:24.04 containers with rustup, gcc and the runtime libraries only (no -dev package, no
+# Crystal), and on a clean Windows runner with the two lines of .cargo/config.toml the README names: built, run
+# headless, copied elsewhere and run again. Only then are the .crate files and their SHA-256 attached to the release
+# (`attach-crates`). Nothing here publishes to crates.io.
+#   Linux: the engine is the release library of the `linux` job (stock Crystal, ubuntu-24.04: measured to need nothing
+#          newer than glibc 2.35, and checked again here, tools/glibc_need.py), linked against crymbleui's baseline
+#          static SFML/CSFML (built on Ubuntu 22.04) and the baseline's own libpcre2-8.a (`pcre2-baseline`).
+#   Windows: the engine is the `windows` job's library (--static: the static C runtime) with the .lib files its line
+#          names; a program needs `+crt-static` until an engine for the dynamic runtime exists.
+#
 # The asset name is stable and version-less, so a page can link /releases/latest/download/<asset>; the version
 # stays in the Release's title.
 #
-# The release stays a DRAFT until the Linux job has passed: it scans the LLVM IR of the release library for x87
-# tail jumps (crymbleui's README, "Build note") and runs the scan's positive control BEFORE it uploads, and only the
-# final publish job makes the release public. A failing Linux job leaves a draft nobody sees, so /releases/latest
-# never points at a release with the AppImage missing. The Windows job runs the same scan on its own library before
-# it uploads, to the draft or to the release already published. A re-run for a tag whose release exists reuses it as
-# it is (draft or published): an asset is only ever replaced by one that passed its own scan.
+# The release stays a DRAFT until every job before `publish` has passed, `attach-crates` last: the chain is
+# create_release -> linux, windows -> package -> first-build-linux (all three arms), first-build-windows ->
+# attach-crates -> publish, each job running only when everything it needs succeeded. The Linux and Windows jobs scan
+# the LLVM IR of their release library for x87 tail jumps (crymbleui's README, "Build note") and run the scan's
+# positive control BEFORE they upload; `publish` checks that the release holds SHA256SUMS and every file it names
+# before it makes the release public. A failing job leaves a draft nobody sees, with whatever was uploaded so far, so
+# /releases/latest never points at a release with an asset or a crate missing. Every upload goes to the draft (`gh
+# release upload` works on a draft). A re-run for a tag whose release exists reuses it as it is (draft or published):
+# an asset is only ever replaced by one that passed its own scan, or a crate by one that passed the first builds.
+#
+# A RELEASE CANDIDATE stays a draft. tools/release-tag.sh decides what a tag is (`create_release` asks it once, its
+# output `kind` steers the rest): v<major>.<minor>.<patch> is `stable` and runs as above; the same with a SemVer
+# pre-release part (v0.3.0-rc.1) is a `candidate`: its release is created as a draft (marked pre-release, should
+# anyone publish it by hand), every job uploads to that draft, and `publish` does not run - nothing of it is public. A
+# re-run for a candidate whose release is no longer a draft stops in `create_release`, before anything is built or
+# uploaded. Any other tag stops there too.
+#
+# Permissions: read by default; write (the release) only in the jobs that create it, upload to it or publish it. No
+# checkout keeps its credentials: nothing here pushes.
 
 on:
   push:
@@ -43,32 +70,74 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   create_release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      kind: ${{ steps.release.outputs.kind }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
       - name: Ensure the GitHub Release exists, as a draft
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
+          kind=$(bash tools/release-tag.sh "$TAG")
+          echo "Tag $TAG: $kind"
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
           if draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$kind" = candidate ] && [ "$draft" != true ]; then
+              echo "Release $TAG is a release candidate's and no longer a draft: nothing is built or uploaded for it."
+              exit 1
+            fi
             echo "Release $TAG already exists (draft: $draft); reusing it as it is."
+          elif [ "$kind" = candidate ]; then
+            gh release create "$TAG" --repo "$REPO" --title "$TAG" --notes "" --verify-tag --draft --prerelease
           else
             gh release create "$TAG" --repo "$REPO" --title "$TAG" --notes "" --verify-tag --draft
           fi
 
+  # libpcre2-8.a of the baseline (Ubuntu 22.04, glibc 2.35), which the Linux engine crate carries: the engine links
+  # pcre2 statically, and a library built on a newer system could bind newer symbol versions
+  pcre2-baseline:
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    steps:
+      - name: libpcre2-dev of Ubuntu 22.04
+        run: |
+          set -eu
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpcre2-dev
+          mkdir -p out && cp /usr/lib/x86_64-linux-gnu/libpcre2-8.a out/
+          dpkg-query -W -f='${Package} ${Version}\n' libpcre2-dev
+          sha256sum out/libpcre2-8.a
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcre2-baseline
+          path: out/libpcre2-8.a
+
   linux:
-    needs: create_release
+    needs: [create_release, pcre2-baseline]
     runs-on: ubuntu-24.04 # pinned: crymbleui's vendored SFML links libFLAC.so.12 and the runtime libs of 24.04
+    permissions:
+      contents: write # uploads the AppImage
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       - uses: crystal-lang/install-crystal@v1
         with:
@@ -126,6 +195,26 @@ jobs:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: gh release upload "$TAG" target/appimage/crymbleui-rs-showcase-linux-x86_64.AppImage --repo "$REPO" --clobber
 
+      # The engine crate's files: this job's release library (the one the scan read), crymbleui's baseline static set,
+      # the compiler's libgc.a and the baseline's libpcre2-8.a; then every archive's glibc / libstdc++ needs against
+      # the baseline (Ubuntu 22.04). The link on the baseline itself is `first-build-linux`.
+      - uses: actions/download-artifact@v4
+        with:
+          name: pcre2-baseline
+          path: ${{ runner.temp }}/pcre2
+
+      - name: The Linux engine crate's files
+        run: |
+          set -euo pipefail
+          engine=rust/crymbleui-engine-x86_64-unknown-linux-gnu/engine
+          bash tools/engine-set.sh linux $engine host "$RUNNER_TEMP/pcre2/libpcre2-8.a"
+          python3 tools/glibc_need.py $engine/*.a
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-x86_64-unknown-linux-gnu
+          path: rust/crymbleui-engine-x86_64-unknown-linux-gnu/engine/
+
   # The Windows download, built natively on a Windows runner with Microsoft's own toolchain (MSVC, from the runner's
   # Visual Studio), as crymbleui's own Windows release job builds its showcase: Crystal through install-crystal, the
   # MSVC developer environment, crymbleui from its public tag (shards install, as the Linux job) with its vendored
@@ -138,6 +227,8 @@ jobs:
   windows:
     needs: create_release
     runs-on: windows-latest
+    permissions:
+      contents: write # uploads the .exe
     timeout-minutes: 90
     env:
       # Git's bash rewrites an argument that looks like a POSIX path (`/nologo`, `/OUT:x`) for a native program: off,
@@ -155,6 +246,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       - uses: crystal-lang/install-crystal@v1
         with:
@@ -180,6 +272,8 @@ jobs:
           echo LIB=%LIB%>> %GITHUB_ENV%
           echo INCLUDE=%INCLUDE%>> %GITHUB_ENV%
           echo SFML_LIBPATHS=/LIBPATH:"%SFML3%\lib\win32" /LIBPATH:"%CSFML3%\lib\win32">> %GITHUB_ENV%
+          echo SFML3_LIB=%SFML3%\lib\win32>> %GITHUB_ENV%
+          echo CSFML3_LIB=%CSFML3%\lib\win32>> %GITHUB_ENV%
 
       # The two Crystal compiles of `make -C host lib PROFILE=release LIBFLAGS=--emit=llvm-ir`, through the script the
       # Makefile runs: the library's object and its IR (crymbleui.ll, for the scan), the link line plus the SFML
@@ -246,13 +340,257 @@ jobs:
           cp rust/target/release/showcase.exe crymbleui-rs-showcase-windows-x86_64.exe
           gh release upload "$TAG" crymbleui-rs-showcase-windows-x86_64.exe --repo "$REPO" --clobber
 
-  # The Linux job passed (its scan included): make the draft public - without waiting for the Windows job. It is
-  # marked Latest only when its tag is the highest released version, so a re-run for an older tag does not take
-  # /releases/latest away from the newest one.
-  publish:
-    needs: [linux]
-    runs-on: ubuntu-latest
+      # The engine crate's files: this job's library (the one the scan read) and every .lib its line names that is
+      # not the system's - from crymbleui's vendored SFML/CSFML and the compiler's own library directory
+      - name: The Windows engine crate's files
+        run: |
+          set -euo pipefail
+          crystal_lib="$(cygpath -u "$(crystal env CRYSTAL_LIBRARY_PATH | cut -d';' -f1)")"
+          bash tools/engine-set.sh windows rust/crymbleui-engine-x86_64-pc-windows-msvc/engine host \
+            "$(cygpath -u "$SFML3_LIB")" "$(cygpath -u "$CSFML3_LIB")" "$crystal_lib"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-x86_64-pc-windows-msvc
+          path: rust/crymbleui-engine-x86_64-pc-windows-msvc/engine/
+
+  # The three crates, packaged together (`cargo package` of crymbleui alone cannot resolve its pinned engines): each
+  # engine's files where its crate takes them, then a tree with nothing else in it - packaging needs --allow-dirty
+  # (the engine files are git-ignored, never checked in), and that flag would let any other change through, so the
+  # job refuses any file but those first. Packaging verifies crymbleui against the packaged engines (a build of its
+  # library: the build script reads the Linux engine's description and its vocabulary). Then each crate against
+  # crates.io's limit, and "publish what was tested" tried: each crate unpacked and packaged again from its files, as
+  # a publish from the tested files will, and compared file by file (tools/crate-files.sh).
+  package:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-x86_64-unknown-linux-gnu
+          path: rust/crymbleui-engine-x86_64-unknown-linux-gnu/engine
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-x86_64-pc-windows-msvc
+          path: rust/crymbleui-engine-x86_64-pc-windows-msvc/engine
+
+      - name: Nothing in the tree but the engines' files
+        run: |
+          set -euo pipefail
+          git status --porcelain --ignored --untracked-files=all > "$RUNNER_TEMP/status"
+          cat "$RUNNER_TEMP/status"
+          other=$(grep -vE '^!! rust/crymbleui-engine-x86_64-(unknown-linux-gnu|pc-windows-msvc)/engine/' "$RUNNER_TEMP/status" || true)
+          [ -z "$other" ] || { echo "files beyond the engines' would be packaged (--allow-dirty): $other"; exit 1; }
+
+      - name: Package the three crates
+        working-directory: rust
+        run: |
+          set -euo pipefail
+          cargo package --workspace --exclude ports --locked --allow-dirty --target-dir ../target/package-build
+          mkdir -p ../crates
+          cp ../target/package-build/package/*.crate ../crates/
+          cd ../crates
+          sha256sum *.crate | tee SHA256SUMS
+          for c in *.crate; do
+            size=$(wc -c < "$c")
+            echo "$c: $size bytes (crates.io's limit: 10485760)"
+            [ "$size" -lt 10485760 ] || { echo "$c is over crates.io's limit"; exit 1; }
+          done
+          [ "$(ls *.crate | wc -l)" = 3 ] || { echo "not three crates: $(ls)"; exit 1; }
+
+      - name: Each crate packaged again from its files holds the same files
+        run: bash tools/crate-files.sh repack crates "$RUNNER_TEMP/repack"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crates
+          path: crates/
+
+  # A user's first build on Linux, in plain containers: rustup, gcc and the runtime libraries a desktop has - no
+  # -dev package of anything the engine links, no Crystal (both asserted) - and the packaged crates, nothing else of
+  # the release. ubuntu:22.04 is the baseline (glibc 2.35). Rust stable links with rust-lld (x86_64 Linux, since 1.90);
+  # the third arm links with GNU ld, the linker the link description's order is for, on the oldest Rust the crate
+  # claims (the workspace's rust-version, read from rust/Cargo.toml): tools/first-build.sh --gnu-ld.
+  first-build-linux:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: "ubuntu:22.04"
+            rust: stable
+            arm: ""
+          - image: "ubuntu:24.04"
+            rust: stable
+            arm: ""
+          - image: "ubuntu:22.04"
+            rust: rust-version
+            arm: --gnu-ld
+    name: first-build-linux (${{ matrix.image }}, ${{ matrix.rust }} ${{ matrix.arm }})
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      # before the checkout: these images have no git, so it needs tar and gzip
+      - name: Runtime libraries, gcc - nothing else
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends tar gzip findutils mawk curl ca-certificates gcc libc6-dev \
+            libx11-6 libxrandr2 libxcursor1 libxi6 libudev1 libfreetype6 libstdc++6
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: rustup, the arm's Rust
+        env:
+          RUST: ${{ matrix.rust }}
+        run: |
+          set -euo pipefail
+          if [ "$RUST" = rust-version ]; then
+            RUST=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' rust/Cargo.toml)
+            [ "$(grep -c . <<< "$RUST")" = 1 ] || { echo "not exactly one rust-version in rust/Cargo.toml: $RUST"; exit 1; }
+          fi
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain "$RUST"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: No -dev package beyond the C toolchain's, no Crystal
+        run: |
+          set -euo pipefail
+          dev=$(dpkg-query -W -f='${Package}\n' | grep -E -- '-dev$' | sort)
+          echo "-dev packages: $(tr '\n' ' ' <<< "$dev")"
+          other=$(grep -vxE 'libc6-dev|linux-libc-dev|libcrypt-dev|libnsl-dev|libtirpc-dev|libgcc-[0-9]+-dev' <<< "$dev" || true)
+          [ -z "$other" ] || { echo "-dev packages beyond the C toolchain's: $other"; exit 1; }
+          if command -v crystal; then echo "Crystal is installed"; exit 1; fi
+          ldd --version | head -n 1
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: crates
+          path: crates
+
+      - name: The crates are the packaged ones
+        run: cd crates && sha256sum -c SHA256SUMS
+
+      - name: cargo new + crymbleui, built, run headless, copied and run again
+        run: bash tools/first-build.sh crates "$RUNNER_TEMP/first-build" ${{ matrix.arm }}
+
+  # A user's first build on a clean Windows runner: no Crystal (asserted), no developer prompt for the build (rustc
+  # finds Microsoft's linker itself). With the two lines of .cargo/config.toml it builds and runs; without them the
+  # build script stops, naming them. Then the program's imports: system DLLs only.
+  first-build-windows:
+    needs: package
+    runs-on: windows-latest
+    env:
+      MSYS_NO_PATHCONV: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out text as committed (no CRLF)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: No Crystal on this runner
+        run: |
+          if command -v crystal || where crystal 2> /dev/null; then echo "Crystal is installed"; exit 1; fi
+          rustup show
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: crates
+          path: crates
+
+      - name: The crates are the packaged ones
+        run: cd crates && sha256sum -c SHA256SUMS
+
+      # Git's bash puts its own /usr/bin/link (coreutils) on PATH: should rustc ever look the linker up by name, it
+      # must not find that one
+      - name: Git's link.exe aside
+        run: |
+          if [ "$(command -v link)" = /usr/bin/link ]; then mv /usr/bin/link.exe /usr/bin/link.exe.git; echo "moved Git's link.exe aside"; fi
+
+      - name: With the two lines - built, run headless, copied and run again
+        run: bash tools/first-build.sh crates "$(cygpath -m "$RUNNER_TEMP")/first-build" --crt-static
+
+      - name: Without them - the build script stops, naming them
+        run: bash tools/first-build.sh crates "$(cygpath -m "$RUNNER_TEMP")/first-build" --expect-crt-stop
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: The program imports system DLLs only
+        run: |
+          set -euo pipefail
+          exe="$(cat "$(cygpath -u "$RUNNER_TEMP")/first-build/crt-static.exe-path")"
+          deps=$(dumpbin /nologo /dependents "$(cygpath -w "$exe")" | tr -d '\r')
+          echo "$deps"
+          dlls=$(grep -iE '^ +[^ ]+\.dll$' <<< "$deps" | tr -d ' ' | tr '\n' ' ')
+          [ -n "$dlls" ] || { echo "no DLL read from dumpbin's output"; exit 1; }
+          bad=$(tr ' ' '\n' <<< "$dlls" | grep -iE '^(gc|iconv-2|libiconv.*|vcruntime.*|msvcp.*|ucrtbase.*|api-ms-win-crt-.*|.*sfml.*|freetype.*|pcre2.*)\.dll$' || true)
+          [ -z "$bad" ] || { echo "imports beyond the system's: $bad"; exit 1; }
+          echo "system DLLs only: $dlls"
+
+  # Only crates a user's first build passed with, on both platforms, are attached: the .crate files and their SHA-256
+  attach-crates:
+    needs: [first-build-linux, first-build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: crates
+          path: crates
+
+      - name: Attach the crates to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          (cd crates && sha256sum -c SHA256SUMS)
+          gh release upload "$TAG" crates/*.crate crates/SHA256SUMS --repo "$REPO" --clobber
+
+  # The crates were proven and attached (`attach-crates`, which runs only after both platform jobs, the packaging and
+  # every first build passed): make the draft of a STABLE tag public. Before that, the release itself must hold
+  # SHA256SUMS and every .crate it names - so a single job re-run by hand cannot make public a release whose crates
+  # are missing. A release candidate's is never made public here: this job does not run for it. It is marked Latest
+  # only when its tag is the highest released version, so a re-run for an older tag does not take /releases/latest
+  # away from the newest one.
+  publish:
+    needs: [create_release, attach-crates]
+    if: needs.create_release.outputs.kind == 'stable'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -260,12 +598,24 @@ jobs:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          # Release versions only (vX.Y.Z): a pre-release tag (anything with a '-') is never Latest.
+          kind=$(bash tools/release-tag.sh "$TAG")
+          [ "$kind" = stable ] || { echo "$TAG is a $kind: its release stays a draft"; exit 1; }
+          # The crates are attached: SHA256SUMS and every file it names are assets of the release
+          assets=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')
+          grep -qxF SHA256SUMS <<< "$assets" || { echo "$TAG has no SHA256SUMS: the crates are not attached"; exit 1; }
+          sums=$(gh release download "$TAG" --repo "$REPO" --pattern SHA256SUMS --output -)
+          named=$(awk '{ sub(/^\*/, "", $2); print $2 }' <<< "$sums")
+          [ -n "$named" ] || { echo "$TAG's SHA256SUMS names no file"; exit 1; }
+          while read -r f; do
+            grep -qxF "$f" <<< "$assets" || { echo "$TAG lacks $f, which its SHA256SUMS names"; exit 1; }
+          done <<< "$named"
+          echo "Crates attached: $(tr '\n' ' ' <<< "$named")"
+          # Stable tags only (tools/release-tag.sh): a release candidate is never Latest.
           newest=$( { gh release list --repo "$REPO" --exclude-drafts --limit 200 --json tagName --jq '.[].tagName'; echo "$TAG"; } |
-            grep -E '^v[0-9][^-]*$' | sort -V | tail -1 || true)
+            bash tools/release-tag.sh --stable | sort -V | tail -1 || true)
           latest=false
           if [ -z "$newest" ]; then
-            echo "No release tag v<version> without a pre-release suffix (this one: $TAG) - not marking it Latest."
+            echo "No stable release tag (this one: $TAG) - not marking it Latest."
           elif [ "$newest" = "$TAG" ]; then
             latest=true
           fi

@@ -148,6 +148,15 @@ pub use wire::{Reader, Wire};
 
 include!(concat!(env!("OUT_DIR"), "/crymbleui.rs"));
 
+// The prebuilt engine of this target: its archives are linked by the build script (library_source.rs), nothing of it
+// is named in Rust - named here, so that cargo does not call the dependency unused. Cargo.toml's target tables own
+// the list of targets: the build script sets `crymbleui_engine = "<x>"` exactly for the engine crate cargo gave this
+// build (library_source::engine_cfgs), so on any other target nothing is named
+#[cfg(crymbleui_engine = "x86_64_pc_windows_msvc")]
+use crymbleui_engine_x86_64_pc_windows_msvc as _;
+#[cfg(crymbleui_engine = "x86_64_unknown_linux_gnu")]
+use crymbleui_engine_x86_64_unknown_linux_gnu as _;
+
 /// The repository's README, so that `cargo test --doc` compiles every Rust block of it (and runs those that need no
 /// window): its example is the first code a new user copies.
 #[cfg(doctest)]
@@ -159,6 +168,9 @@ extern crate self as crymbleui;
 #[cfg(test)]
 #[path = "../generator.rs"]
 mod generator;
+#[cfg(test)]
+#[path = "../library_source.rs"]
+mod library_source;
 #[cfg(test)]
 #[path = "../msvc_link.rs"]
 mod msvc_link;

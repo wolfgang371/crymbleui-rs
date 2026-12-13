@@ -12,6 +12,7 @@ mod handles;
 mod headless;
 mod hooks;
 mod hover;
+mod library_source;
 mod mailbox;
 mod msvc_link;
 mod runtime;

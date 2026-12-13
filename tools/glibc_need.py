@@ -1,4 +1,5 @@
-"""PROBE ONLY (.github/workflows/prebuilt-probe.yml): which glibc / libstdc++ an archive needs at the least.
+"""Which glibc / libstdc++ an archive needs at the least: the release's check of the Linux engine set (every archive
+the engine crate carries) against its baseline, Ubuntu 22.04.
 
     python3 glibc_need.py <archive>...
     python3 glibc_need.py --selftest
@@ -9,9 +10,10 @@ BASELINE when its OLDEST version there is newer than what Ubuntu 22.04's runtime
 libstdc++6 / libgcc-s1 (built from GCC 12 there, though its default compiler is GCC 11) GLIBCXX_3.4.30, CXXABI_1.3.13,
 GCC_12.0.0 - such a symbol cannot bind on Ubuntu 22.04. Versions compare padded with zeros (GCC_12.0.0 = GCC_12). `__isoc23_*` (glibc 2.38's C23 scanf/strtol family, which a newer compiler's
 headers select) is listed by name. Symbols these four libraries do not define (X11, freetype, the other archives of
-the set) are counted, not judged: the probe's link on the baseline judges them.
+the set) are counted, not judged: the link on the baseline judges them.
 Last line: `VERDICT: ...`; exit status 1 when any archive needs more than the baseline.
-The same lookup the earlier local measurement of these archives used.
+It runs on any system that has these four libraries (the baseline's versions are constants here); the
+link on the baseline itself is the user's first build (.github/workflows/release.yml).
 """
 import collections
 import os

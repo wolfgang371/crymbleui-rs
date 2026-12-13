@@ -65,12 +65,22 @@ pub fn read_msvc_line(line: &str, static_crt: bool) -> Result<MsvcLink, String> 
             Some(_) => return Err(refused(w)),
         }
     }
-    let has = |name: &str| link.libs.iter().any(|l| l == name);
+    check_c_runtime(&link.libs, static_crt)?;
+    Ok(link)
+}
+
+/// The C runtime the libraries name against the program's (`static_crt`: built with `+crt-static`): `libucrt` (the
+/// static C runtime) needs `+crt-static`, `ucrt` (the dynamic one) needs it absent. `libs`: lower case, without `.lib`
+/// (a prebuilt engine's description is checked by its system libraries' names, the same way).
+pub fn check_c_runtime(libs: &[String], static_crt: bool) -> Result<(), String> {
+    let has = |name: &str| libs.iter().any(|l| l == name);
     if has("libucrt") && !static_crt {
         return Err(
             "the library links the static C runtime (libucrt, built with --static): build the program with \
-             `-C target-feature=+crt-static` (RUSTFLAGS, or the target's rustflags in .cargo/config.toml), and \
-             the doctests too (RUSTDOCFLAGS, or `build.rustdocflags` in cargo's config: rustdoc reads no RUSTFLAGS)"
+             `-C target-feature=+crt-static` - once per project, two lines in its .cargo/config.toml:\n\
+             [target.x86_64-pc-windows-msvc]\nrustflags = [\"-C\", \"target-feature=+crt-static\"]\n\
+             (or RUSTFLAGS), and the doctests too (RUSTDOCFLAGS, or `build.rustdocflags` in cargo's config: rustdoc \
+             reads no RUSTFLAGS)"
                 .into(),
         );
     }
@@ -81,7 +91,7 @@ pub fn read_msvc_line(line: &str, static_crt: bool) -> Result<MsvcLink, String> 
                 .into(),
         );
     }
-    Ok(link)
+    Ok(())
 }
 
 // A linker option (`/NAME` or `/NAME:value`, `-` for `/` too): its name without the sign, and its value. A word whose

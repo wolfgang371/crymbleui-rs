@@ -1,12 +1,23 @@
 [workspace]
-members = ["crymbleui", "ports"]
+members = [
+    "crymbleui",
+    "crymbleui-engine-x86_64-pc-windows-msvc",
+    "crymbleui-engine-x86_64-unknown-linux-gnu",
+    "ports",
+]
 resolver = "3"
 
-# The one version of a release, here and in host/shard.yml: a release writes both.
+# The one version of a release, here (the workspace's and the engines' exact pins below) and in host/shard.yml: a
+# release writes all three (scripts/publish.sh).
 [workspace.package]
-version = "0.2.1"
+version = "0.3.0-rc.1"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 repository = "https://github.com/wolfgang371/crymbleui-rs"
-publish = false
+
+# The engine crates, each at exactly the workspace's version: an engine and the builder generated from its vocabulary
+# are one pair (the build-time handshake checks it too). crymbleui names each for its target.
+[workspace.dependencies]
+crymbleui-engine-x86_64-unknown-linux-gnu = { path = "crymbleui-engine-x86_64-unknown-linux-gnu", version = "=0.3.0-rc.1" }
+crymbleui-engine-x86_64-pc-windows-msvc = { path = "crymbleui-engine-x86_64-pc-windows-msvc", version = "=0.3.0-rc.1" }

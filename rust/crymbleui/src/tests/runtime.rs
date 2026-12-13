@@ -196,7 +196,7 @@ fn the_command_encodes_its_arguments_and_block() {
     e.end_args();
     let d = dump();
     assert_eq!(
-        Decoder::new(&d, &e.buf).call(Set::Command, 5),
+        Decoder::new(d, &e.buf).call(Set::Command, 5),
         "after#5 5000000ns &block=@2147483648"
     );
 }
@@ -297,7 +297,7 @@ fn the_todo_actions_change_the_state() {
     assert_eq!(fake::event(&rt, 1, &[]), 1, "Show done");
     assert_eq!(fake::build(&rt), 0);
     let d = super::decode::dump();
-    let t = super::decode::Decoder::new(&d, &rt.output()).all(crate::generator::Set::Element);
+    let t = super::decode::Decoder::new(d, &rt.output()).all(crate::generator::Set::Element);
     assert!(
         t.contains("text#15 \"Count: 1\"") && t.contains("text#15 \"Hello, Ann\""),
         "{t}"

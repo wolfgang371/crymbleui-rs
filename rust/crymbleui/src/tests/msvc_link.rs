@@ -1,6 +1,6 @@
 // The reading of an MSVC link line (msvc_link.rs, build.rs's MSVC branch): what reaches cargo as search paths and
 // libraries, and what is refused, named.
-use crate::msvc_link::{MsvcLink, read_msvc_line, split_windows};
+use crate::msvc_link::{MsvcLink, check_c_runtime, read_msvc_line, split_windows};
 
 // A real line: the compiler's output for the release library built with --static for x86_64-pc-windows-msvc, with the
 // SFML directories appended as the build appends them; only the directories are neutral ones
@@ -107,6 +107,14 @@ fn a_c_runtime_other_than_the_programs_is_refused_by_name() {
     );
     // the doctests are linked by rustdoc, which reads its own flags: the advice names them
     assert!(e.contains("RUSTDOCFLAGS"), "{e}");
+    // the setting a project makes once, written out as it goes into its .cargo/config.toml
+    assert!(
+        e.contains("[target.x86_64-pc-windows-msvc]\nrustflags = [\"-C\", \"target-feature=+crt-static\"]"),
+        "{e}"
+    );
+    // a prebuilt engine's description is checked the same way, by the names of its system libraries
+    assert_eq!(check_c_runtime(&strings(&["advapi32", "libucrt"]), false), Err(e));
+    assert!(check_c_runtime(&strings(&["advapi32", "libucrt"]), true).is_ok());
     let e = read_msvc_line("cl /link UCRT.lib", true).unwrap_err();
     assert!(e.contains("dynamic C runtime (ucrt)"), "{e}");
     assert!(read_msvc_line("cl /link libucrt.lib", true).is_ok());

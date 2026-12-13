@@ -3,17 +3,23 @@
 // link.
 //
 // THE DUMP: vocab.txt, the host's `tools/dump.cr` output, checked in (host/docs/dump_format.md says what makes it).
-// THE LIBRARY: `CRYMBLEUI_LIB_DIR`, default `host/bin/<profile>` of this repository (`make -C host lib` writes it):
-// `libcrymbleui.a`, its `.vocab` (which must equal the dump) and its `.link` (the link line its compiler printed). The
-// in-repository library must be newer than the host's sources (`host/src`, `host/shard.yml`): one built before their
-// last change would link and run the old host, its tests green; an installed library has no sources beside it.
-// Every `-l` of that line is linked as the line's directories hold it: a shared library dynamically, its files linked
-// into OUT_DIR/dylib - a search path inside the target directory, which cargo puts on the loader path of `cargo run`
-// and `cargo test` - a static archive alone statically, and any other (the system's) dynamically.
-// For an MSVC target (the target decides, nothing else) the library is `crymbleui.lib`, default directory
-// `host/bin/<profile>-msvc`, and its `.link` is the line the compiler prints for that target (`link_msvc`).
+// THE LIBRARY, from the first of (library_source.rs says why, in full): `CRYMBLEUI_LIB_DIR`; in this repository
+// `host/bin/<profile>` (`make -C host lib` writes it); in a packaged crate the directory of the target's engine crate.
+// Each holds the library (`libcrymbleui.a`; for an MSVC target `crymbleui.lib`) and its `.vocab` (which must equal the
+// dump). The first two also hold `libcrymbleui.link`, the line the library's compiler printed; an engine crate holds
+// `link-description.txt` instead (host/docs/link_description.md), which the release writes.
+// The in-repository library must be newer than the host's sources (`host/src`, `host/shard.yml`): one built before
+// their last change would link and run the old host, its tests green; an installed library has no sources beside it.
+// A compiler's line: every `-l` of it is linked as the line's directories hold it: a shared library dynamically, its
+// files linked into OUT_DIR/dylib - a search path inside the target directory, which cargo puts on the loader path of
+// `cargo run` and `cargo test` - a static archive alone statically, and any other (the system's) dynamically.
+// For an MSVC target (the target decides, nothing else) the in-repository directory is `host/bin/<profile>-msvc`, and
+// its `.link` is the line the compiler prints for that target (`link_msvc`). An MSVC link's C runtime must be the
+// program's (msvc_link.rs), from a line or from a description.
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+use library_source::Source;
 
 #[path = "generator.rs"]
 #[allow(
@@ -21,6 +27,8 @@ use std::time::SystemTime;
     reason = "the parsed dump's fields are read by the crate's test decoder too"
 )]
 mod generator;
+#[path = "library_source.rs"]
+mod library_source;
 #[path = "msvc_link.rs"]
 mod msvc_link;
 
@@ -32,41 +40,94 @@ fn main() {
     println!("cargo:rerun-if-changed={}", dump.display());
     println!("cargo:rerun-if-changed=generator.rs");
     println!("cargo:rerun-if-changed=msvc_link.rs");
+    println!("cargo:rerun-if-changed=library_source.rs");
     let text = std::fs::read_to_string(&dump).unwrap_or_else(|e| fail(&format!("the dump {}: {e}", dump.display())));
     let code = generator::generate(&text).unwrap_or_else(|e| fail(&format!("the dump {}: {e}", dump.display())));
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
     std::fs::write(out.join("crymbleui.rs"), code).unwrap_or_else(|e| fail(&format!("{}: {e}", out.display())));
-    let dir = library_dir(&manifest);
-    handshake(&dir, &text);
-    link(&dir, &out);
+    match library_source(&manifest) {
+        Source::Installed(dir) => {
+            library_file(
+                &dir,
+                "CRYMBLEUI_LIB_DIR names the directory holding the library, libcrymbleui.link and libcrymbleui.vocab",
+            );
+            handshake(&dir, &text);
+            link(&dir, &out);
+        }
+        Source::Repository => {
+            let dir = repository_library(&manifest);
+            handshake(&dir, &text);
+            link(&dir, &out);
+        }
+        Source::Prebuilt(dir) => {
+            // the engine crate is a package when cargo wrote Cargo.toml.orig into it
+            let packaged = dir.parent().is_some_and(|c| c.join("Cargo.toml.orig").exists());
+            let incomplete = library_source::incomplete_engine(packaged, env!("CARGO_PKG_REPOSITORY"));
+            library_file(&dir, &incomplete);
+            handshake(&dir, &text);
+            link_prebuilt(&dir, &incomplete);
+        }
+    }
+    // the engine crates cargo gave this build, for the crate to name (library_source::engine_cfgs)
+    println!("cargo:rustc-check-cfg=cfg(crymbleui_engine, values(any()))");
+    let names = std::env::vars_os().filter_map(|(k, _)| k.into_string().ok());
+    for engine in library_source::engine_cfgs(names) {
+        println!("cargo:rustc-cfg=crymbleui_engine=\"{engine}\"");
+    }
 }
 
 fn fail(message: &str) -> ! {
     panic!("crymbleui: {message}")
 }
 
-fn library_dir(manifest: &Path) -> PathBuf {
+// Where the library comes from (library_source.rs): the facts read here, the order decided there
+fn library_source(manifest: &Path) -> Source {
     println!("cargo:rerun-if-env-changed=CRYMBLEUI_LIB_DIR");
+    let target = std::env::var("TARGET").expect("cargo sets TARGET");
+    let variable = library_source::engine_variable(&target);
+    println!("cargo:rerun-if-env-changed={variable}");
+    library_source::source(
+        std::env::var_os("CRYMBLEUI_LIB_DIR").map(PathBuf::from),
+        manifest.join("Cargo.toml.orig").exists(),
+        manifest.join("../../host/Makefile").is_file(),
+        std::env::var_os(&variable).map(PathBuf::from),
+        &target,
+    )
+    .unwrap_or_else(|e| fail(&e))
+}
+
+// The library's file name for this target
+fn library_name() -> &'static str {
+    if msvc() { "crymbleui.lib" } else { "libcrymbleui.a" }
+}
+
+// The library must be in `dir`; else the message names the directory and `next`, the step that brings it
+fn library_file(dir: &Path, next: &str) {
+    let file = library_name();
+    if !dir.join(file).is_file() {
+        fail(&format!("no crymbleui library {file} in {}: {next}", dir.display()));
+    }
+}
+
+// The repository's library of this profile and target, refused when older than the host's sources
+fn repository_library(manifest: &Path) -> PathBuf {
     let profile = std::env::var("PROFILE").unwrap_or_else(|_| "debug".into());
     let make = build_advice(&profile);
-    let installed = std::env::var("CRYMBLEUI_LIB_DIR").map(PathBuf::from);
-    let in_repository = installed.is_err();
-    let (file, dir_name) = if msvc() {
-        ("crymbleui.lib", format!("{profile}-msvc"))
+    let dir_name = if msvc() {
+        format!("{profile}-msvc")
     } else {
-        ("libcrymbleui.a", profile.clone())
+        profile.clone()
     };
-    let dir = installed.unwrap_or_else(|_| manifest.join("../../host/bin").join(dir_name));
-    if !dir.join(file).is_file() {
-        fail(&format!(
-            "no crymbleui library in {}: {make} (or set CRYMBLEUI_LIB_DIR to a directory \
-             holding {file}, libcrymbleui.link and libcrymbleui.vocab)",
-            dir.display()
-        ));
-    }
-    if in_repository {
-        newer_than_its_sources(&dir.join(file), &manifest.join("../../host"), &make);
-    }
+    let dir = manifest.join("../../host/bin").join(dir_name);
+    library_file(
+        &dir,
+        &format!(
+            "{make} (or set CRYMBLEUI_LIB_DIR to a directory holding {}, libcrymbleui.link and \
+             libcrymbleui.vocab)",
+            library_name()
+        ),
+    );
+    newer_than_its_sources(&dir.join(library_name()), &manifest.join("../../host"), &make);
     dir
 }
 
@@ -142,8 +203,7 @@ fn handshake(dir: &Path, dump: &str) {
 
 fn link(dir: &Path, out: &Path) {
     let line_file = dir.join("libcrymbleui.link");
-    let file = if msvc() { "crymbleui.lib" } else { "libcrymbleui.a" };
-    println!("cargo:rerun-if-changed={}", dir.join(file).display());
+    println!("cargo:rerun-if-changed={}", dir.join(library_name()).display());
     println!("cargo:rerun-if-changed={}", line_file.display());
     let line = std::fs::read_to_string(&line_file).unwrap_or_else(|e| fail(&format!("{}: {e}", line_file.display())));
     if msvc() {
@@ -206,8 +266,7 @@ fn share(from: &Path, l: &str, to: &Path) {
 
 // The MSVC line read (msvc_link.rs says how) and handed to cargo
 fn link_msvc(dir: &Path, line: &str) {
-    let static_crt = std::env::var("CARGO_CFG_TARGET_FEATURE").is_ok_and(|f| f.split(',').any(|f| f == "crt-static"));
-    let link = msvc_link::read_msvc_line(line, static_crt)
+    let link = msvc_link::read_msvc_line(line, static_crt())
         .unwrap_or_else(|e| fail(&format!("{}: {e}", dir.join("libcrymbleui.link").display())));
     println!("cargo:rustc-link-search=native={}", dir.display());
     println!("cargo:rustc-link-lib=static:+whole-archive=crymbleui");
@@ -216,5 +275,36 @@ fn link_msvc(dir: &Path, line: &str) {
     }
     for l in link.libs {
         println!("cargo:rustc-link-lib=dylib={l}");
+    }
+}
+
+// The program is built with `+crt-static` (RUSTFLAGS or the target's rustflags; the build script sees cargo's view)
+fn static_crt() -> bool {
+    std::env::var("CARGO_CFG_TARGET_FEATURE").is_ok_and(|f| f.split(',').any(|f| f == "crt-static"))
+}
+
+// A prebuilt engine: the library whole, then every library of its description (library_source.rs) in its order. The
+// directory is the engine crate's: its archives are found there, the system's where the linker looks.
+fn link_prebuilt(dir: &Path, incomplete: &str) {
+    let file = dir.join("link-description.txt");
+    println!("cargo:rerun-if-changed={}", dir.join(library_name()).display());
+    println!("cargo:rerun-if-changed={}", file.display());
+    let text =
+        std::fs::read_to_string(&file).unwrap_or_else(|e| fail(&format!("{}: {e}: {incomplete}", file.display())));
+    let lines = library_source::read_description(&text).unwrap_or_else(|e| fail(&format!("{}: {e}", file.display())));
+    if msvc() {
+        msvc_link::check_c_runtime(&library_source::system_names(&lines), static_crt()).unwrap_or_else(|e| fail(&e));
+    }
+    for line in &lines {
+        if let library_source::Line::Static(archive) = line
+            && !dir.join(archive).is_file()
+        {
+            fail(&format!("{}: no {archive} beside it: {incomplete}", file.display()));
+        }
+    }
+    println!("cargo:rustc-link-search=native={}", dir.display());
+    println!("cargo:rustc-link-lib=static:+whole-archive=crymbleui");
+    for directive in library_source::directives(&lines) {
+        println!("{directive}");
     }
 }

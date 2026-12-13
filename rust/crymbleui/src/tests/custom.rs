@@ -141,7 +141,7 @@ fn a_types_name_crosses_once_per_app_and_a_label_of_its_own_with_each_widget() {
     let builds = |rt: &Runtime<Names>| -> [String; 2] {
         [(), ()].map(|()| {
             assert_eq!(fake::build(rt), 0);
-            Decoder::new(&d, &rt.output()).all(Set::Element)
+            Decoder::new(d, &rt.output()).all(Set::Element)
         })
     };
     let [first, second] = builds(&Runtime::new(Names));
@@ -170,13 +170,13 @@ fn measure_and_paint_answer_by_the_kind_from_a_fresh_copy_of_the_data() {
     assert_eq!(rc, 0);
     let d = dump();
     assert_eq!(
-        Decoder::new(&d, &list).all(Set::Paint),
+        Decoder::new(d, &list).all(Set::Paint),
         "fill_rect#1 Rect(x: 0.0, y: 0.0, width: 30.0, height: 40.0) Color(r: 255, g: 0, b: 0, a: 255)\n\
          draw_text#3 \"sq\" Vec2(x: 1.0, y: 1.0) Color(r: 255, g: 255, b: 255, a: 255) font_scale=-1\n"
     );
     let (_, again) = fake::paint(&rt, kind_of::<Dot>(), &data(&Dot { radius: 1.0 }), LOOSE);
     assert_eq!(
-        Decoder::new(&d, &again).all(Set::Paint),
+        Decoder::new(d, &again).all(Set::Paint),
         "draw_circle#11 Vec2(x: 1.0, y: 1.0) 1.0 Color(r: 255, g: 255, b: 255, a: 255)\n",
         "the list of the last paint only"
     );
@@ -308,7 +308,7 @@ fn a_types_name_crosses_once_per_app_through_a_matrixs_cells_too() {
     let cell = |rt: &Runtime<Cells>, row: i32| -> String {
         let (rc, b) = fake::grid(rt, 0, row, 0);
         assert_eq!(rc, 0, "{:?}", rt.take_failure().map(|p| panic_text(&p)));
-        Decoder::new(&d, &b[4..]).all(Set::Element)
+        Decoder::new(d, &b[4..]).all(Set::Element)
     };
     let named = format!("custom {sq} named \"Square\" [");
     let known = format!("custom {sq} named [");
@@ -324,14 +324,14 @@ fn a_types_name_crosses_once_per_app_through_a_matrixs_cells_too() {
     }
     rt.state_mut().in_build = true;
     assert_eq!(fake::build(&rt), 0);
-    let b = Decoder::new(&d, &rt.output()).all(Set::Element);
+    let b = Decoder::new(d, &rt.output()).all(Set::Element);
     assert!(b.contains(&known), "the build after the cells: {b}");
     let rt = Runtime::new(Cells {
         in_build: true,
         squares: Squares,
     });
     assert_eq!(fake::build(&rt), 0);
-    assert!(Decoder::new(&d, &rt.output()).all(Set::Element).contains(&named));
+    assert!(Decoder::new(d, &rt.output()).all(Set::Element).contains(&named));
     assert!(cell(&rt, 0).contains(&known), "the build sent it");
 }
 
